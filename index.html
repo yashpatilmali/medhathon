@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnastoSense – Risk Stratification</title>
+  <meta name="description" content="AnastoSense – Perioperative Anastomotic Surveillance Clinical Decision Support System. Tab 1: Peri-Operative Risk Stratification." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f2f5fb', 100: '#e1e8f4', 200: '#c3d0e8', 300: '#94aad3', 400: '#5f7db6',
+              500: '#3f5e9a', 600: '#2f4980', 700: '#263b68', 800: '#1c2d52', 900: '#14213d', 950: '#0b1428',
+            },
+          },
+          boxShadow: {
+            card: '0 1px 2px rgba(15,23,42,.04), 0 6px 20px -8px rgba(15,23,42,.10)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    html { scroll-behavior: smooth; }
+
+    /* ---------- Factor toggle cards (state driven by aria-checked) ---------- */
+    .factor { transition: border-color .15s, background-color .15s, box-shadow .15s, transform .1s; }
+    .factor:not(:disabled):active { transform: scale(.993); }
+    .factor[aria-checked="true"] { border-color: #0d9488; background: #f0fdfa; box-shadow: inset 0 0 0 1px #0d9488; }
+    .factor[aria-checked="true"] .factor-check { background: #0d9488; border-color: #0d9488; color: #fff; }
+    .factor[aria-checked="true"] .factor-pts { background: #0d9488; color: #fff; }
+    .factor.modifier[aria-checked="true"] { border-color: #d97706; background: #fffbeb; box-shadow: inset 0 0 0 1px #d97706; }
+    .factor.modifier[aria-checked="true"] .factor-check { background: #d97706; border-color: #d97706; color: #fff; }
+    .factor.modifier[aria-checked="true"] .factor-pts { background: #fde68a; color: #92400e; }
+    .factor:disabled, .override-opt:disabled { cursor: not-allowed; }
+    .is-locked .factor { opacity: .7; }
+    /* Tab 3 DULK criteria toggles (red = criterion present) */
+    .dulk-toggle { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+    .dulk-toggle[aria-checked="true"] { border-color: #dc2626; background: #fef2f2; box-shadow: inset 0 0 0 1px #dc2626; }
+    .dulk-toggle[aria-checked="true"] .factor-check { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+    /* ---------- Override radio cards ---------- */
+    .override-opt { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+    .override-opt .opt-dot { width: 16px; height: 16px; border-radius: 9999px; border: 2px solid #cbd5e1; display: grid; place-items: center; flex-shrink: 0; }
+    .override-opt[aria-checked="true"] { border-color: #14213d; background: #f2f5fb; box-shadow: inset 0 0 0 1px #14213d; }
+    .override-opt[aria-checked="true"] .opt-dot { border-color: #14213d; }
+    .override-opt[aria-checked="true"] .opt-dot::after { content: ""; width: 8px; height: 8px; border-radius: 9999px; background: #14213d; }
+    .override-opt:disabled { opacity: .5; }
+
+    /* ---------- Gauge ---------- */
+    #gaugeArc { transition: stroke-dashoffset .9s cubic-bezier(.22,1,.36,1), stroke .4s ease, opacity .3s ease; }
+    .gauge-pulse { animation: gpulse .55s ease; }
+    @keyframes gpulse { 0% { transform: scale(1); } 40% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+    /* ---------- Accordion ---------- */
+    details summary { list-style: none; }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] .chev { transform: rotate(180deg); }
+
+    /* ---------- Toast ---------- */
+    .toast { transition: opacity .25s ease, transform .25s ease; }
+    .toast.enter { opacity: 0; transform: translateY(8px); }
+
+    .live-dot { animation: live 2s infinite; }
+    @keyframes live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+    pre::-webkit-scrollbar { height: 8px; width: 8px; }
+    pre::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen pb-20 lg:pb-0">
+
+  <!-- =====================================================================
+       HEADER
+       ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-800 to-teal-600 grid place-items-center shadow-md shadow-teal-900/20">
+          <!-- Medical shield + pulse icon -->
+          <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.8l7.2 3v5.4c0 4.6-3.1 8.5-7.2 10-4.1-1.5-7.2-5.4-7.2-10V5.8l7.2-3z" />
+            <path d="M6.8 12.2h2.6l1.3-2.7 2.2 5.2 1.4-2.5h2.9" />
+          </svg>
+        </div>
+        <div>
+          <p class="font-display font-extrabold text-lg text-navy-900 leading-tight">Anasto<span class="text-teal-600">Sense</span></p>
+          <p class="text-[11px] sm:text-xs text-slate-500 leading-tight">Perioperative Anastomotic Surveillance CDSS</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div id="tab1Controls" class="flex items-end gap-2 w-full sm:w-auto">
+        <div class="flex-1 sm:flex-none">
+          <label for="demoSelect" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Quick demo case</label>
+          <select id="demoSelect" class="w-full sm:w-60 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+            <option value="blank">Blank</option>
+            <option value="lowColon">Low-Risk Colon Case</option>
+            <option value="highRectal">High-Risk Low Rectal Case</option>
+          </select>
+        </div>
+        <button id="resetBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <svg viewBox="0 0 20 20" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7" /><path d="M3.5 3.5v3.3h3.3" /></svg>
+          Reset Form
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       PAGE TITLE + STEPPER
+       ===================================================================== -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <span id="pageTag" class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-700 ring-1 ring-teal-200">Tab 1 of 3</span>
+        <h1 id="pageTitle" class="mt-2 font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-navy-900">Peri-Operative Risk Stratification</h1>
+        <p id="pageSubtitle" class="mt-1 text-sm text-slate-500 max-w-2xl">Seven-factor anastomotic leak (AL) risk score with clinician override. The locked baseline calibrates the Prevention Protocol and Post-Op Surveillance stages.</p>
+      </div>
+    </div>
+
+    <nav aria-label="Workflow stages" class="mt-6">
+      <ol id="stepper" class="grid grid-cols-3 gap-3 sm:gap-6"></ol>
+    </nav>
+  </div>
+
+  <!-- =====================================================================
+       MAIN — two-column layout
+       ===================================================================== -->
+  <main id="view1" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- ============================ LEFT: INPUTS ============================ -->
+    <section class="lg:col-span-7 space-y-6" aria-label="Risk assessment inputs">
+
+      <!-- Case details -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-lg bg-navy-50 text-navy-700 grid place-items-center ring-1 ring-navy-100 shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5" /><path d="M9 10h6M9 14h6M9 18h3" /></svg>
+          </span>
+          <div>
+            <h2 class="font-display font-bold text-navy-900">Case details</h2>
+            <p class="text-xs text-slate-500">Optional. Do not enter patient-identifiable information.</p>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="caseRef" class="block text-xs font-semibold text-slate-600 mb-1">Case reference</label>
+            <input id="caseRef" type="text" maxlength="40" autocomplete="off" placeholder="e.g. CRS-2026-014" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+          <div>
+            <label for="procedure" class="block text-xs font-semibold text-slate-600 mb-1">Procedure</label>
+            <select id="procedure" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-500">
+              <option value="">Select…</option>
+              <option>Right hemicolectomy</option>
+              <option>Left hemicolectomy</option>
+              <option>Sigmoid colectomy</option>
+              <option>Anterior resection</option>
+              <option>Low anterior resection</option>
+              <option>Ultra-low anterior resection / coloanal</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="assessor" class="block text-xs font-semibold text-slate-600 mb-1">Assessor initials</label>
+            <input id="assessor" type="text" maxlength="12" autocomplete="off" placeholder="e.g. JP" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Pre-operative factors -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card">
+        <div class="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5">
+          <div class="flex items-start gap-3">
+            <span class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 grid place-items-center ring-1 ring-teal-100 shrink-0">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5" /><path d="M5 20.5c.8-3.6 3.6-6 7-6s6.2 2.4 7 6" /></svg>
+            </span>
+            <div>
+              <h2 class="font-display font-bold text-navy-900">Pre-operative risk factors</h2>
+              <p class="text-xs text-slate-500">Scored · 1 point each</p>
+            </div>
+          </div>
+          <span id="preopCount" class="text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap bg-slate-100 text-slate-600">0 / 5</span>
+        </div>
+        <div id="preopList" class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Intra-operative factors -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card">
+        <div class="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5">
+          <div class="flex items-start gap-3">
+            <span class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 grid place-items-center ring-1 ring-teal-100 shrink-0">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l7.5-7.5" /><path d="M10.5 13.5L19 5a2.1 2.1 0 0 1 3 3l-8.5 8.5-3-3z" /><path d="M14 9l1 1" /></svg>
+            </span>
+            <div>
+              <h2 class="font-display font-bold text-navy-900">Intra-operative risk factors</h2>
+              <p class="text-xs text-slate-500">Scored · 1 point each</p>
+            </div>
+          </div>
+          <span id="intraopCount" class="text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap bg-slate-100 text-slate-600">0 / 2</span>
+        </div>
+        <div id="intraopList" class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Non-scored modifiers -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card">
+        <div class="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5">
+          <div class="flex items-start gap-3">
+            <span class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 grid place-items-center ring-1 ring-amber-100 shrink-0">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L2.8 19.5h18.4L12 3.5z" /><path d="M12 10v4.5" /><path d="M12 17.2v.1" /></svg>
+            </span>
+            <div>
+              <h2 class="font-display font-bold text-navy-900">Additional risk modifiers</h2>
+              <p class="text-xs text-slate-500">Advisory only · <span class="font-semibold">not added to the score</span></p>
+            </div>
+          </div>
+          <span id="modifierCount" class="text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap bg-slate-100 text-slate-600">0 / 3</span>
+        </div>
+        <div id="modifierList" class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+        <!-- Amber advisory (shown when any modifier selected) -->
+        <div id="modifierAdvisory" class="hidden mx-5 sm:mx-6 mb-5 sm:mb-6 -mt-1 rounded-xl border border-amber-300 bg-amber-50 p-4" role="alert">
+          <div class="flex gap-3">
+            <svg viewBox="0 0 24 24" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L2.8 19.5h18.4L12 3.5z" /><path d="M12 10v4.5" /><path d="M12 17.2v.1" /></svg>
+            <div class="text-sm text-amber-900">
+              <p class="font-bold">Advisory: non-scored modifier(s) present</p>
+              <p class="mt-1"><span id="modifierAdvisoryList" class="font-semibold"></span>. These are recognised anastomotic leak risk factors (McDermott et al., 2015) that are not part of the 7-point score. Consider a <b>clinician override</b> if overall judgement exceeds the calculated tier.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clinician override -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-lg bg-navy-50 text-navy-700 grid place-items-center ring-1 ring-navy-100 shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="M6 11l6-6 6 6" /></svg>
+          </span>
+          <div>
+            <h2 class="font-display font-bold text-navy-900">Clinician override</h2>
+            <p class="text-xs text-slate-500">Upgrade-only. A documented clinical rationale is mandatory when an override is active.</p>
+          </div>
+        </div>
+
+        <div id="overrideOptions" role="radiogroup" aria-label="Risk tier override" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+
+        <p id="overrideNote" class="hidden mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600"></p>
+
+        <div id="rationaleWrap" class="hidden mt-4">
+          <label for="rationale" class="block text-sm font-semibold text-navy-900">Clinical rationale <span class="text-red-600">*</span></label>
+          <textarea id="rationale" rows="3" maxlength="500" placeholder="e.g. Marginal perfusion of the proximal limb, friable tissue, emergency setting…" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-500"></textarea>
+          <div class="mt-1 flex items-start justify-between gap-3 text-xs">
+            <p id="rationaleError" class="hidden"></p>
+            <span id="rationaleCount" class="ml-auto text-slate-400 whitespace-nowrap">0 / 500</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ RIGHT: RESULTS ============================ -->
+    <aside class="lg:col-span-5 space-y-6" aria-label="Risk classification results">
+
+      <!-- Score + tier -->
+      <div id="resultsCard" class="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden scroll-mt-24">
+        <div id="tierStrip" class="h-1.5 bg-emerald-500 transition-colors duration-500"></div>
+        <div class="p-5 sm:p-6">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-navy-900">Risk classification</h2>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700"><span class="live-dot w-1.5 h-1.5 rounded-full bg-teal-500"></span>Live</span>
+          </div>
+
+          <!-- Prominent override indicator -->
+          <div id="overrideBanner" class="hidden mt-4 rounded-xl bg-navy-900 text-white p-3.5 ring-2 ring-amber-400"></div>
+
+          <div class="mt-5 flex flex-col sm:flex-row items-center gap-6">
+            <!-- Animated SVG circular gauge -->
+            <div id="gaugeWrap" class="relative w-40 h-40 shrink-0">
+              <svg viewBox="0 0 140 140" class="w-full h-full -rotate-90" aria-hidden="true">
+                <circle cx="70" cy="70" r="58" fill="none" stroke="#e2e8f0" stroke-width="12" />
+                <circle id="gaugeArc" cx="70" cy="70" r="58" fill="none" stroke="#059669" stroke-width="12" stroke-linecap="round" stroke-dasharray="364.42" stroke-dashoffset="364.42" style="opacity:0" />
+              </svg>
+              <div class="absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <div id="scoreNum" class="font-display text-5xl font-extrabold text-navy-900 leading-none">0</div>
+                  <div class="mt-1 text-xs font-semibold text-slate-400">of 7 points</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex-1 text-center sm:text-left">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Assigned tier</p>
+              <div class="mt-1 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                <span id="tierBadge" class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider">GREEN</span>
+                <span id="tierLabel" class="font-display text-2xl font-extrabold tracking-tight">Low Risk</span>
+              </div>
+              <p id="tierMeta" class="mt-1.5 text-sm text-slate-600"></p>
+              <p id="calcLine" class="mt-1 text-xs text-slate-500"></p>
+              <p id="resultModifierFlag" class="hidden mt-2 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200"></p>
+            </div>
+          </div>
+
+          <!-- Score scale 0–7 -->
+          <div class="mt-6">
+            <div id="scoreScale" class="flex gap-1.5"></div>
+            <div class="mt-2 flex justify-between text-[10px] font-semibold uppercase tracking-wider">
+              <span class="text-emerald-700">Green 0–3</span>
+              <span class="text-amber-700">Amber 4–5</span>
+              <span class="text-red-700">Red 6–7</span>
+            </div>
+          </div>
+
+          <!-- Clinical guidance -->
+          <div id="guidance" class="mt-5 rounded-xl border p-4"></div>
+          <p id="srSummary" class="sr-only" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- Tab 3 Calibration Handoff -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-lg bg-navy-50 text-navy-700 grid place-items-center ring-1 ring-navy-100 shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+          </span>
+          <div>
+            <h2 class="font-display font-bold text-navy-900">Tab 3 calibration handoff</h2>
+            <p class="text-xs text-slate-500">Surveillance parameters passed to Post-Op Surveillance</p>
+          </div>
+        </div>
+
+        <!-- Validated rule -->
+        <div class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50/70 p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-white">
+              <svg viewBox="0 0 20 20" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5l7 2.8v5c0 4.3-2.9 8-7 9.2-4.1-1.2-7-4.9-7-9.2v-5l7-2.8zm3.7 6.2a.9.9 0 0 0-1.3-1.2L9 9.9 7.6 8.5a.9.9 0 1 0-1.2 1.3l2 2a.9.9 0 0 0 1.3 0l4-4.1z" clip-rule="evenodd" /></svg>
+              VALIDATED RULE
+            </span>
+            <span class="text-[11px] font-semibold text-emerald-800">Published evidence · applies to all tiers</span>
+          </div>
+          <p class="mt-2 font-semibold text-slate-900">Modified DULK score — escalate at <span class="font-mono">≥ 1 point</span></p>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <div class="rounded-lg bg-white p-2.5 ring-1 ring-emerald-200">
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Sensitivity</p>
+              <p class="font-display text-xl font-extrabold text-emerald-700">97%</p>
+            </div>
+            <div class="rounded-lg bg-white p-2.5 ring-1 ring-emerald-200">
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">NPV</p>
+              <p class="font-display text-xl font-extrabold text-emerald-700">99.5%</p>
+            </div>
+          </div>
+          <p class="mt-2 text-xs text-slate-600">Source: den Dulk et al., <i>Colorectal Disease</i>, 2013.</p>
+        </div>
+
+        <!-- Proposed prototype rule -->
+        <div class="mt-4 rounded-xl border-2 border-dashed border-violet-300 bg-violet-50/50 p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 rounded-md bg-violet-600 px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-white">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6" /><path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3" /><path d="M7.5 15h9" /></svg>
+              PROPOSED PROTOTYPE RULE
+            </span>
+            <span class="text-[11px] font-bold text-violet-800 uppercase tracking-wide">Not clinically validated</span>
+          </div>
+          <p class="mt-2 font-semibold text-slate-900">Adaptive drain pH thresholds <span class="font-normal text-slate-500 text-sm">(ΔpH decline from post-op baseline)</span></p>
+          <div class="mt-3 overflow-hidden rounded-lg ring-1 ring-violet-200 bg-violet-50">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-[10px] uppercase tracking-wider text-slate-500 bg-white/60">
+                  <th scope="col" class="py-1.5 pl-3 text-left font-semibold">Tier</th>
+                  <th scope="col" class="py-1.5 text-left font-semibold">Alert threshold</th>
+                  <th scope="col" class="py-1.5 pr-3 text-right font-semibold"><span class="sr-only">Status</span></th>
+                </tr>
+              </thead>
+              <tbody id="protoRows" class="divide-y divide-violet-100"></tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-xs text-slate-600">Hypothesis-generating thresholds informed by the 2025 Perianastomotic pH Systematic Review. <b>Must not be used as a standalone trigger for intervention</b>; requires prospective validation.</p>
+        </div>
+      </div>
+
+      <!-- Lock + export -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div id="validationBox" class="hidden mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"></div>
+
+        <div id="lockedBanner" class="hidden mb-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
+          <p class="font-bold flex items-center gap-1.5">
+            <svg viewBox="0 0 20 20" class="w-4 h-4" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a4 4 0 0 0-4 4v2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1V6a4 4 0 0 0-4-4zm2 6V6a2 2 0 1 0-4 0v2h4z" clip-rule="evenodd" /></svg>
+            Baseline locked
+          </p>
+          <p class="text-xs mt-0.5">Saved <span id="lockedAt"></span> · inputs are read-only.</p>
+        </div>
+
+        <button id="lockBtn" type="button" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-3.5 font-semibold text-white shadow-lg shadow-navy-900/20 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
+          <svg viewBox="0 0 20 20" class="w-4 h-4" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a4 4 0 0 0-4 4v2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1V6a4 4 0 0 0-4-4zm2 6V6a2 2 0 1 0-4 0v2h4z" clip-rule="evenodd" /></svg>
+          Lock Baseline &amp; Continue
+          <span aria-hidden="true">→</span>
+        </button>
+        <button id="gotoP2Btn" type="button" data-goto="2" class="hidden w-full mb-2 rounded-xl bg-teal-600 px-4 py-3.5 font-semibold text-white hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
+          Continue to Prevention Protocol →
+        </button>
+        <button id="unlockBtn" type="button" class="hidden w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          Unlock &amp; Edit Baseline
+        </button>
+        <p class="mt-2 text-xs text-slate-500">Saves structured state to browser storage key <code class="rounded bg-slate-100 px-1 py-0.5 text-[11px] text-navy-800">ANASTOSENSE_BASELINE_STATE</code> for Tabs 2 &amp; 3.</p>
+
+        <!-- JSON export preview accordion -->
+        <details id="jsonAccordion" class="mt-4 rounded-xl border border-slate-200 overflow-hidden">
+          <summary class="cursor-pointer select-none flex items-center justify-between px-4 py-3 text-sm font-semibold text-navy-900 hover:bg-slate-50">
+            <span class="inline-flex items-center gap-2">
+              <svg viewBox="0 0 20 20" class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5L3 10l4 5M13 5l4 5-4 5" /></svg>
+              JSON export preview
+            </span>
+            <svg viewBox="0 0 20 20" class="chev w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+          </summary>
+          <div class="border-t border-slate-200">
+            <div class="flex justify-end gap-2 px-3 py-2 bg-slate-50">
+              <button id="copyJsonBtn" type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Copy</button>
+              <button id="downloadJsonBtn" type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Download .json</button>
+            </div>
+            <pre id="jsonPreview" class="max-h-96 overflow-auto bg-navy-950 p-4 text-[11px] leading-relaxed text-teal-100"></pre>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =====================================================================
+       TAB 2 — PREVENTION PROTOCOL (rendered from config by JS)
+       ===================================================================== -->
+  <main id="view2" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Gate: shown when there is no locked baseline -->
+    <div id="p2Gate" class="hidden lg:col-span-12 bg-white rounded-2xl border border-slate-200 shadow-card p-8 sm:p-12 text-center">
+      <span class="mx-auto w-12 h-12 rounded-full bg-slate-100 text-slate-500 grid place-items-center">
+        <svg viewBox="0 0 20 20" class="w-6 h-6" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a4 4 0 0 0-4 4v2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1V6a4 4 0 0 0-4-4zm2 6V6a2 2 0 1 0-4 0v2h4z" clip-rule="evenodd" /></svg>
+      </span>
+      <h2 class="mt-4 font-display text-xl font-bold text-navy-900">Lock the risk baseline first</h2>
+      <p class="mt-1 text-sm text-slate-500">The prevention bundle is calibrated from the locked Tab 1 risk tier.</p>
+      <button type="button" data-goto="1" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800">← Go to Risk Stratification</button>
+    </div>
+
+    <section id="p2Main" class="lg:col-span-7 space-y-6" aria-label="Prevention bundle">
+      <div id="p2Baseline"></div>
+      <div id="p2Phases" class="space-y-6"></div>
+    </section>
+
+    <aside id="p2Side" class="lg:col-span-5 space-y-6" aria-label="Protocol summary">
+      <div id="p2Compliance" class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6"></div>
+      <div id="p2Handoff" class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div id="p2Validation" class="hidden mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"></div>
+        <div id="p2LockedBanner" class="hidden mb-4 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
+          <p class="font-bold">Prevention protocol locked</p>
+          <p class="text-xs mt-0.5">Saved <span id="p2LockedAt"></span> · Post-Op Surveillance (Tab 3) is next.</p>
+        </div>
+        <button id="p2LockBtn" type="button" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-3.5 font-semibold text-white shadow-lg shadow-navy-900/20 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
+          <svg viewBox="0 0 20 20" class="w-4 h-4" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a4 4 0 0 0-4 4v2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1V6a4 4 0 0 0-4-4zm2 6V6a2 2 0 1 0-4 0v2h4z" clip-rule="evenodd" /></svg>
+          Lock Protocol &amp; Continue
+          <span aria-hidden="true">→</span>
+        </button>
+        <button id="gotoP3Btn" type="button" data-goto="3" class="hidden w-full mb-2 rounded-xl bg-teal-600 px-4 py-3.5 font-semibold text-white hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
+          Continue to Post-Op Surveillance →
+        </button>
+        <button id="p2UnlockBtn" type="button" class="hidden w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          Unlock &amp; Edit Protocol
+        </button>
+        <div class="mt-2 flex items-start justify-between gap-3">
+          <p class="text-xs text-slate-500">Auto-saved to <code class="rounded bg-slate-100 px-1 py-0.5 text-[11px] text-navy-800">ANASTOSENSE_PREVENTION_STATE</code></p>
+          <button id="p2ResetBtn" type="button" class="shrink-0 text-xs font-semibold text-slate-500 hover:text-red-700 disabled:opacity-40 disabled:cursor-not-allowed">Clear protocol</button>
+        </div>
+
+        <details class="mt-4 rounded-xl border border-slate-200 overflow-hidden">
+          <summary class="cursor-pointer select-none flex items-center justify-between px-4 py-3 text-sm font-semibold text-navy-900 hover:bg-slate-50">
+            <span class="inline-flex items-center gap-2">
+              <svg viewBox="0 0 20 20" class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5L3 10l4 5M13 5l4 5-4 5" /></svg>
+              JSON export preview
+            </span>
+            <svg viewBox="0 0 20 20" class="chev w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+          </summary>
+          <div class="border-t border-slate-200">
+            <div class="flex justify-end gap-2 px-3 py-2 bg-slate-50">
+              <button id="p2CopyBtn" type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Copy</button>
+            </div>
+            <pre id="p2Json" class="max-h-96 overflow-auto bg-navy-950 p-4 text-[11px] leading-relaxed text-teal-100"></pre>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =====================================================================
+       TAB 3 — POST-OP SURVEILLANCE (simple daily log)
+       ===================================================================== -->
+  <main id="view3" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div id="p3Gate" class="hidden lg:col-span-12 bg-white rounded-2xl border border-slate-200 shadow-card p-8 sm:p-12 text-center">
+      <h2 class="font-display text-xl font-bold text-navy-900">Lock the prevention protocol first</h2>
+      <p class="mt-1 text-sm text-slate-500">Surveillance thresholds come from the locked baseline and prevention protocol.</p>
+      <button type="button" data-goto="2" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800">← Go to Prevention Protocol</button>
+    </div>
+
+    <section id="p3Main" class="lg:col-span-7 space-y-6" aria-label="Daily assessment">
+      <div id="p3Context" class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-navy-900">Daily assessment</h2>
+            <p class="text-xs text-slate-500">Modified DULK criteria · 1 point each · escalate at ≥ 1</p>
+          </div>
+          <div>
+            <label for="p3Pod" class="block text-xs font-semibold text-slate-600 mb-1">Post-op day</label>
+            <input id="p3Pod" type="number" min="0" max="60" step="1" value="1" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+        <div id="p3Dulk" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <p class="mt-2 text-[11px] text-slate-400">Criteria per den Dulk et al., 2013. Verify against the source before clinical use.</p>
+
+        <div id="p3PhBlock" class="mt-5 rounded-xl border-2 border-dashed border-violet-300 bg-violet-50/50 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-violet-800">Drain pH · prototype (unvalidated)</p>
+          <div class="mt-2 grid grid-cols-2 gap-3">
+            <div>
+              <label for="p3BaselinePH" class="block text-xs font-semibold text-slate-600 mb-1">Baseline pH (first post-op)</label>
+              <input id="p3BaselinePH" type="number" min="5" max="9" step="0.01" placeholder="e.g. 7.40" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="p3PH" class="block text-xs font-semibold text-slate-600 mb-1">Today's pH</label>
+              <input id="p3PH" type="number" min="5" max="9" step="0.01" placeholder="e.g. 7.30" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+          </div>
+        </div>
+
+        <div id="p3Result" class="mt-5 rounded-xl border p-4" aria-live="polite"></div>
+        <p id="p3Error" class="hidden mt-3 text-sm font-semibold text-red-600" role="alert"></p>
+        <button id="p3AddBtn" type="button" class="mt-4 w-full rounded-xl bg-navy-900 px-4 py-3.5 font-semibold text-white shadow-lg shadow-navy-900/20 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Save assessment</button>
+      </div>
+    </section>
+
+    <aside id="p3Side" class="lg:col-span-5 space-y-6" aria-label="Surveillance log">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-display font-bold text-navy-900">Surveillance log</h2>
+          <span id="p3Count" class="text-xs font-semibold text-slate-500"></span>
+        </div>
+        <div id="p3Log" class="mt-3 overflow-x-auto"></div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button id="p3CopyBtn" type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Copy log (.json)</button>
+          <button id="p3DownloadBtn" type="button" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Download log (.json)</button>
+          <button id="p3ClearBtn" type="button" class="text-xs font-semibold text-slate-500 hover:text-red-700">Clear log</button>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">Auto-saved to <code class="rounded bg-slate-100 px-1 py-0.5 text-[11px] text-navy-800">ANASTOSENSE_SURVEILLANCE_STATE</code></p>
+        <details class="mt-4 rounded-xl border border-slate-200 overflow-hidden">
+          <summary class="cursor-pointer select-none flex items-center justify-between px-4 py-3 text-sm font-semibold text-navy-900 hover:bg-slate-50">
+            <span>JSON export preview</span>
+            <svg viewBox="0 0 20 20" class="chev w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+          </summary>
+          <pre id="p3Json" class="max-h-96 overflow-auto border-t border-slate-200 bg-navy-950 p-4 text-[11px] leading-relaxed text-teal-100"></pre>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =====================================================================
+       REFERENCES + DISCLAIMER
+       ===================================================================== -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10" aria-label="References and disclaimer">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-card p-5 sm:p-6">
+        <h2 class="font-display font-bold text-navy-900">Evidence &amp; references</h2>
+        <ol class="mt-4 space-y-4 text-sm">
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-navy-50 text-navy-700 grid place-items-center text-xs font-bold ring-1 ring-navy-100">1</span>
+            <div>
+              <p class="text-slate-700"><b class="text-slate-900">Dekker JWT, et al.</b> <i>International Journal of Colorectal Disease</i>, 2011. Anastomotic leak risk-factor scoring in colorectal surgery; basis for the scored pre- and intra-operative factors.</p>
+              <a href="https://pubmed.ncbi.nlm.nih.gov/?term=Dekker+anastomotic+leakage+score+colorectal+2011" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline">Find on PubMed ↗</a>
+            </div>
+          </li>
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-navy-50 text-navy-700 grid place-items-center text-xs font-bold ring-1 ring-navy-100">2</span>
+            <div>
+              <p class="text-slate-700"><b class="text-slate-900">McDermott FD, et al.</b> Systematic review of preoperative, intraoperative and postoperative risk factors for colorectal anastomotic leaks. <i>British Journal of Surgery</i>, 2015.</p>
+              <a href="https://pubmed.ncbi.nlm.nih.gov/?term=Systematic+review+of+preoperative%2C+intraoperative+and+postoperative+risk+factors+for+colorectal+anastomotic+leaks" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline">Find on PubMed ↗</a>
+            </div>
+          </li>
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-navy-50 text-navy-700 grid place-items-center text-xs font-bold ring-1 ring-navy-100">3</span>
+            <div>
+              <p class="text-slate-700"><b class="text-slate-900">den Dulk M, et al.</b> The DULK (Dutch leakage) and modified DULK score compared: actively seek the leak. <i>Colorectal Disease</i>, 2013. <span class="text-emerald-700 font-semibold">Validated surveillance rule.</span></p>
+              <a href="https://pubmed.ncbi.nlm.nih.gov/?term=DULK+Dutch+leakage+modified+DULK+score+compared+actively+seek+the+leak" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline">Find on PubMed ↗</a>
+            </div>
+          </li>
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-violet-50 text-violet-700 grid place-items-center text-xs font-bold ring-1 ring-violet-200">4</span>
+            <div>
+              <p class="text-slate-700"><b class="text-slate-900">Perianastomotic pH Systematic Review</b>, 2025. Drain-fluid pH for early detection of anastomotic leak. <span class="text-violet-700 font-semibold">Informs proposed prototype thresholds only.</span></p>
+              <a href="https://pubmed.ncbi.nlm.nih.gov/?term=perianastomotic+drain+pH+anastomotic+leak+systematic+review&filter=years.2025-2025" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline">Find on PubMed ↗</a>
+            </div>
+          </li>
+        </ol>
+        <p class="mt-4 text-xs text-slate-400">Published AL rates per tier (~3% / ~8% / ~20%) are approximate reference values for orientation, not individual patient probabilities.</p>
+      </div>
+
+      <div class="lg:col-span-4 rounded-2xl bg-navy-900 text-white p-5 sm:p-6 shadow-card">
+        <div class="flex items-center gap-2">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><path d="M12 16v.1" /></svg>
+          <h2 class="font-display font-bold">Clinical disclaimer</h2>
+        </div>
+        <p class="mt-3 text-sm text-slate-200 leading-relaxed">AnastoSense is a <b class="text-white">clinical decision-support prototype</b>. It is <b class="text-white">not an autonomous diagnostic tool</b> and must not replace clinical judgement, senior review or local protocols. It has not received regulatory clearance. Proposed drain pH thresholds are unvalidated and for research demonstration only.</p>
+        <ul class="mt-4 flex flex-wrap gap-2 text-[11px] font-semibold">
+          <li class="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">Decision support only</li>
+          <li class="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">Not regulatory-cleared</li>
+          <li class="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">No patient identifiers</li>
+        </ul>
+      </div>
+    </div>
+    <p class="mt-6 text-center text-xs text-slate-400">AnastoSense v0.2 · Tabs 1–3 · Research prototype</p>
+  </section>
+
+  <!-- Mobile sticky score bar -->
+  <div id="mobileBar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span id="mbScore" class="w-10 h-10 rounded-full grid place-items-center text-white font-bold bg-emerald-500">0</span>
+      <div>
+        <p class="text-[11px] text-slate-500 leading-tight">Score / 7</p>
+        <p id="mbTier" class="text-sm font-bold text-navy-900 leading-tight">GREEN · Low Risk</p>
+      </div>
+    </div>
+    <a href="#resultsCard" class="text-sm font-semibold text-teal-700">View result ↓</a>
+  </div>
+
+  <!-- Toast host -->
+  <div id="toastHost" class="fixed z-50 bottom-20 lg:bottom-6 left-4 right-4 sm:left-auto sm:w-96 pointer-events-none" aria-live="polite"></div>
+
+  <!-- =====================================================================
+       APPLICATION SCRIPT
+       ===================================================================== -->
+  <script>
+  'use strict';
+
+  /* TESTABLE-START ─────────────────────────────────────────────────────────
+   * Pure configuration + logic (no DOM access). Kept DOM-free so it can be
+   * unit-tested in Node and reused by Tab 2 (Prevention) and Tab 3 (Surveillance).
+   * ───────────────────────────────────────────────────────────────────────── */
+
+  /* ========== 1. CONFIGURATION (single source of truth) ========== */
+  const STORAGE_KEY = 'ANASTOSENSE_BASELINE_STATE';
+  const SCHEMA_VERSION = '1.0.0';
+  const MAX_SCORE = 7;
+  const MIN_RATIONALE_CHARS = 15;
+
+  /** Seven scored binary risk factors (1 point each). */
+  const RISK_FACTORS = [
+    { key: 'maleSex',             phase: 'preop',   label: 'Male sex',                       detail: 'Recorded biological sex: male' },
+    { key: 'bmi25',               phase: 'preop',   label: 'BMI ≥ 25 kg/m²',                 detail: 'Overweight or obese at pre-operative assessment' },
+    { key: 'lowAnastomosis',      phase: 'preop',   label: 'Anastomosis below 10 cm',        detail: 'Distance from anal verge < 10 cm' },
+    { key: 'cardiac',             phase: 'preop',   label: 'Cardiac disease',                detail: 'Ischaemic heart disease, heart failure or significant arrhythmia' },
+    { key: 'diabetes',            phase: 'preop',   label: 'Diabetes mellitus',              detail: 'Type 1 or type 2, any treatment' },
+    { key: 'intraopComplication', phase: 'intraop', label: 'Intra-operative complication',   detail: 'Bleeding > 200 mL, enterotomy or technical difficulty' },
+    { key: 'transfusion',         phase: 'intraop', label: 'Blood transfusion > 2 units',    detail: 'Packed red cells, peri-operative' },
+  ];
+
+  /** Non-scored modifiers: advisory only, never added to the score. */
+  const MODIFIERS = [
+    { key: 'neoadjuvantRT',   label: 'Neoadjuvant radiotherapy',                         short: 'Neoadjuvant RT',          detail: 'Short-course RT or long-course chemoradiotherapy' },
+    { key: 'opTime3h',        label: 'Operative time > 3 hours',                         short: 'Operative time > 3 h',    detail: 'Knife-to-skin to wound closure' },
+    { key: 'doughnutAirLeak', label: 'Incomplete stapler doughnut / positive air-leak test', short: 'Doughnut / air-leak',  detail: 'Abnormal intra-operative integrity test' },
+  ];
+
+  /** Risk tiers. Score bands: 0–3 low, 4–5 moderate, 6–7 high. */
+  const TIERS = {
+    low: {
+      key: 'low', rank: 0, color: 'GREEN', label: 'Low Risk', range: '0–3', min: 0, max: 3, alRate: '~3%',
+      headline: 'Standard pathway with routine surveillance',
+      guidance: [
+        'Continue standard enhanced-recovery (ERAS) care.',
+        'Daily clinical review using modified DULK criteria; escalate at ≥ 1 point.',
+        'Proceed to Tab 2 for the baseline prevention bundle.',
+      ],
+      ui: { hex: '#059669', text: 'text-emerald-700', solid: 'bg-emerald-500', soft: 'bg-emerald-100', bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300' },
+    },
+    moderate: {
+      key: 'moderate', rank: 1, color: 'AMBER', label: 'Moderate Risk', range: '4–5', min: 4, max: 5, alRate: '~8%',
+      headline: 'Enhanced vigilance recommended',
+      guidance: [
+        'Senior surgical review of the anastomotic plan and protective measures per local protocol.',
+        'Increase frequency of modified DULK assessment; low threshold for inflammatory markers and imaging.',
+        'Proceed to Tab 2 for a targeted prevention protocol.',
+      ],
+      ui: { hex: '#d97706', text: 'text-amber-700', solid: 'bg-amber-500', soft: 'bg-amber-100', bg: 'bg-amber-50', border: 'border-amber-200', badge: 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' },
+    },
+    high: {
+      key: 'high', rank: 2, color: 'RED', label: 'High Risk', range: '6–7', min: 6, max: 7, alRate: '~20%',
+      headline: 'Consultant-led plan and intensified surveillance',
+      guidance: [
+        'Consultant-level discussion; consider a defunctioning stoma per MDT / local protocol.',
+        'Intensified post-operative monitoring with serial modified DULK and inflammatory markers.',
+        'Low threshold for contrast-enhanced CT if there is any clinical concern.',
+      ],
+      ui: { hex: '#dc2626', text: 'text-red-700', solid: 'bg-red-600', soft: 'bg-red-100', bg: 'bg-red-50', border: 'border-red-200', badge: 'bg-red-100 text-red-800 ring-1 ring-red-300' },
+    },
+  };
+  const TIER_ORDER = ['low', 'moderate', 'high'];
+
+  /** Clinician override options (upgrade-only). */
+  const OVERRIDE_OPTIONS = [
+    { mode: 'auto',             tier: null,       label: 'Auto (Calculated Tier)', desc: 'Use the score-derived tier' },
+    { mode: 'upgrade_moderate', tier: 'moderate', label: 'Upgrade to Moderate',    desc: 'Raise to AMBER' },
+    { mode: 'upgrade_high',     tier: 'high',     label: 'Upgrade to High',        desc: 'Raise to RED' },
+  ];
+
+  /** Validated surveillance rule handed to Tab 3. */
+  const VALIDATED_RULE = {
+    id: 'modified_dulk',
+    name: 'Modified DULK score',
+    evidenceStatus: 'validated',
+    threshold: '>=1 point',
+    thresholdPoints: 1,
+    sensitivity: 0.97,
+    npv: 0.995,
+    appliesTo: 'all_tiers',
+    source: 'den Dulk et al., Colorectal Disease, 2013',
+  };
+
+  /** Proposed (unvalidated) adaptive drain pH rule handed to Tab 3. */
+  const PROTOTYPE_RULE = {
+    id: 'adaptive_drain_ph',
+    name: 'Adaptive drain pH threshold',
+    evidenceStatus: 'proposed_prototype_unvalidated',
+    metric: 'deltaPH_decline_from_postop_baseline',
+    thresholds: { low: 0.25, moderate: 0.20, high: 0.15 },
+    source: '2025 Perianastomotic pH Systematic Review (hypothesis-generating)',
+    caution: 'Not clinically validated; must not be used as a standalone trigger for intervention.',
+  };
+
+  /** Demo cases (no real patient data). */
+  const DEMO_CASES = {
+    blank: { label: 'Blank', meta: {}, factors: {}, modifiers: {} },
+    lowColon: {
+      label: 'Low-Risk Colon Case',
+      meta: { caseRef: 'DEMO-LR-001', procedure: 'Sigmoid colectomy', assessor: 'DEMO' },
+      factors: { bmi25: true },
+      modifiers: {},
+    },
+    highRectal: {
+      label: 'High-Risk Low Rectal Case',
+      meta: { caseRef: 'DEMO-HR-002', procedure: 'Low anterior resection', assessor: 'DEMO' },
+      factors: { maleSex: true, bmi25: true, lowAnastomosis: true, cardiac: true, diabetes: true, intraopComplication: true },
+      modifiers: { neoadjuvantRT: true, opTime3h: true },
+    },
+  };
+
+  /** Workflow stages (Tabs 2 & 3 to be built). */
+  const STAGES = [
+    { id: 1, title: 'Risk Stratification' },
+    { id: 2, title: 'Prevention Protocol' },
+    { id: 3, title: 'Post-Op Surveillance' },
+  ];
+
+  /* ========== 2. PURE LOGIC ========== */
+
+  /** Fresh, empty form state. */
+  function createBlankState() {
+    return {
+      meta: { caseRef: '', procedure: '', assessor: '', demoCase: 'blank' },
+      factors: Object.fromEntries(RISK_FACTORS.map(f => [f.key, false])),
+      modifiers: Object.fromEntries(MODIFIERS.map(m => [m.key, false])),
+      override: { mode: 'auto', rationale: '' },
+      locked: false,
+      lockedAt: null,
+    };
+  }
+
+  /** Raw score 0–7: one point per scored factor that is strictly true. */
+  function calculateScore(factors) {
+    return RISK_FACTORS.reduce((sum, f) => sum + (factors && factors[f.key] === true ? 1 : 0), 0);
+  }
+
+  /** Map a raw score to its tier key. */
+  function classifyScore(score) {
+    if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) throw new RangeError('Score out of range: ' + score);
+    return TIER_ORDER.find(k => score >= TIERS[k].min && score <= TIERS[k].max);
+  }
+
+  /**
+   * Apply a clinician override. Overrides are upgrade-only: if the selected
+   * override tier is not above the calculated tier it is "superseded" (inactive).
+   */
+  function resolveTier(calculatedTier, overrideMode) {
+    const opt = OVERRIDE_OPTIONS.find(o => o.mode === overrideMode) || OVERRIDE_OPTIONS[0];
+    if (!opt.tier) return { finalTier: calculatedTier, active: false, superseded: false };
+    if (TIERS[opt.tier].rank > TIERS[calculatedTier].rank) return { finalTier: opt.tier, active: true, superseded: false };
+    return { finalTier: calculatedTier, active: false, superseded: true };
+  }
+
+  /** Returns an array of { field, message } validation errors (empty = valid). */
+  function validateState(s) {
+    const errors = [];
+    if (!OVERRIDE_OPTIONS.some(o => o.mode === s.override.mode)) {
+      errors.push({ field: 'override', message: 'Unknown override option.' });
+      return errors;
+    }
+    const calc = classifyScore(calculateScore(s.factors));
+    const r = resolveTier(calc, s.override.mode);
+    if (r.active && s.override.rationale.trim().length < MIN_RATIONALE_CHARS) {
+      errors.push({ field: 'rationale', message: `A clinical rationale of at least ${MIN_RATIONALE_CHARS} characters is required while an override is active.` });
+    }
+    return errors;
+  }
+
+  /** Build a demo-case state. */
+  function applyDemoCase(key) {
+    const k = Object.prototype.hasOwnProperty.call(DEMO_CASES, key) ? key : 'blank';
+    const demo = DEMO_CASES[k];
+    const s = createBlankState();
+    Object.assign(s.meta, demo.meta, { demoCase: k });
+    Object.keys(demo.factors).forEach(f => { if (f in s.factors) s.factors[f] = demo.factors[f] === true; });
+    Object.keys(demo.modifiers).forEach(m => { if (m in s.modifiers) s.modifiers[m] = demo.modifiers[m] === true; });
+    return s;
+  }
+
+  /** Structured, versioned export payload (also what is saved to localStorage). */
+  function buildExportPayload(s, now = new Date()) {
+    const score = calculateScore(s.factors);
+    const calculatedTier = classifyScore(score);
+    const r = resolveTier(calculatedTier, s.override.mode);
+    const t = TIERS[r.finalTier];
+    const byPhase = phase => Object.fromEntries(RISK_FACTORS.filter(f => f.phase === phase).map(f => [f.key, s.factors[f.key] === true]));
+    const flagged = MODIFIERS.filter(m => s.modifiers[m.key] === true).map(m => m.key);
+
+    return {
+      schema: 'anastosense.baseline',
+      schemaVersion: SCHEMA_VERSION,
+      module: 'tab1_risk_stratification',
+      generatedAt: now.toISOString(),
+      locked: !!s.locked,
+      lockedAt: s.lockedAt || null,
+      case: { caseRef: s.meta.caseRef, procedure: s.meta.procedure, assessor: s.meta.assessor, demoCase: s.meta.demoCase },
+      riskFactors: { preoperative: byPhase('preop'), intraoperative: byPhase('intraop') },
+      nonScoredModifiers: Object.fromEntries(MODIFIERS.map(m => [m.key, s.modifiers[m.key] === true])),
+      modifierAdvisory: { active: flagged.length > 0, flagged },
+      score: { raw: score, max: MAX_SCORE },
+      tier: {
+        calculated: calculatedTier,
+        final: r.finalTier,
+        color: t.color,
+        label: t.label,
+        publishedALRate: t.alRate,
+        override: {
+          mode: s.override.mode,
+          active: r.active,
+          superseded: r.superseded,
+          rationale: s.override.mode === 'auto' ? '' : s.override.rationale.trim(),
+        },
+      },
+      calibrationHandoff: {
+        validatedRule: { ...VALIDATED_RULE },
+        prototypeRule: {
+          ...PROTOTYPE_RULE,
+          thresholds: { ...PROTOTYPE_RULE.thresholds },
+          activeTier: r.finalTier,
+          activeDeltaPH: PROTOTYPE_RULE.thresholds[r.finalTier],
+        },
+      },
+      disclaimer: 'AnastoSense is a clinical decision-support prototype, not an autonomous diagnostic tool.',
+    };
+  }
+
+  /** Rebuild form state from a saved payload (defensive against bad data). */
+  function stateFromPayload(p) {
+    const s = createBlankState();
+    if (!p || typeof p !== 'object') return s;
+    const c = p.case || {};
+    ['caseRef', 'procedure', 'assessor'].forEach(k => { if (typeof c[k] === 'string') s.meta[k] = c[k]; });
+    s.meta.demoCase = Object.prototype.hasOwnProperty.call(DEMO_CASES, c.demoCase) ? c.demoCase : 'blank';
+    const rf = Object.assign({}, p.riskFactors && p.riskFactors.preoperative, p.riskFactors && p.riskFactors.intraoperative);
+    RISK_FACTORS.forEach(f => { s.factors[f.key] = rf[f.key] === true; });
+    MODIFIERS.forEach(m => { s.modifiers[m.key] = !!(p.nonScoredModifiers && p.nonScoredModifiers[m.key] === true); });
+    const ov = (p.tier && p.tier.override) || {};
+    s.override.mode = OVERRIDE_OPTIONS.some(o => o.mode === ov.mode) ? ov.mode : 'auto';
+    s.override.rationale = typeof ov.rationale === 'string' ? ov.rationale : '';
+    s.locked = p.locked === true;
+    s.lockedAt = s.locked && typeof p.lockedAt === 'string' ? p.lockedAt : null;
+    return s;
+  }
+  /* ========== 2b. TAB 2 — PREVENTION PROTOCOL (config + pure logic) ========== */
+  const PREVENTION_KEY = 'ANASTOSENSE_PREVENTION_STATE';
+  const MIN_DECLINE_REASON_CHARS = 10;
+
+  const BUNDLE_PHASES = [
+    { key: 'preop',   title: 'Pre-operative measures' },
+    { key: 'intraop', title: 'Intra-operative measures' },
+    { key: 'postop',  title: 'Post-operative measures' },
+  ];
+  const ITEM_STATUSES = [
+    { key: 'done',     label: 'Done' },
+    { key: 'planned',  label: 'Planned' },
+    { key: 'declined', label: 'Not done' },
+  ];
+  const VALID_ITEM_STATUSES = ['pending', 'done', 'planned', 'declined'];
+
+  const isLowAnastomosis = b => !!(b.riskFactors && b.riskFactors.preoperative && b.riskFactors.preoperative.lowAnastomosis);
+  const hasCardiacDisease = b => !!(b.riskFactors && b.riskFactors.preoperative && b.riskFactors.preoperative.cardiac);
+
+  /**
+   * Prevention bundle — DRAFT content for clinical review; edit here.
+   * level(tier, baseline) → 'recommended' | 'consider' | null (not shown for this patient).
+   */
+  const BUNDLE_ITEMS = [
+    // Pre-operative
+    { id: 'bowelPrep', phase: 'preop', evidence: 'RCT evidence',
+      label: 'Bowel preparation with oral antibiotics',
+      detail: 'Mechanical bowel preparation plus oral antibiotics for left-sided or rectal resections, per local protocol.',
+      level: () => 'recommended' },
+    { id: 'optimise', phase: 'preop', evidence: 'Best practice',
+      label: 'Optimise modifiable risk factors',
+      detail: 'Correct anaemia, optimise glycaemic control, screen nutrition and support smoking cessation.',
+      level: () => 'recommended' },
+    { id: 'prehab', phase: 'preop', evidence: 'Emerging evidence',
+      label: 'Prehabilitation',
+      detail: 'Structured exercise and nutritional support before surgery where time allows.',
+      level: t => (t === 'high' ? 'recommended' : 'consider') },
+    { id: 'cardiacReview', phase: 'preop', evidence: 'Best practice',
+      label: 'Cardio-anaesthetic optimisation',
+      detail: 'Pre-operative anaesthetic / cardiology review to optimise cardiac status and peri-operative perfusion.',
+      level: (t, b) => (hasCardiacDisease(b) ? 'recommended' : null) },
+    { id: 'stomaCounselling', phase: 'preop', evidence: 'Best practice',
+      label: 'Stoma counselling and consent',
+      detail: 'Discuss and consent for a possible defunctioning stoma; stoma-nurse review and site marking.',
+      level: (t, b) => (isLowAnastomosis(b) || t === 'high' ? 'recommended' : t === 'moderate' ? 'consider' : null) },
+    // Intra-operative
+    { id: 'anastomosisQuality', phase: 'intraop', evidence: 'Best practice',
+      label: 'Tension-free, well-perfused anastomosis',
+      detail: 'Adequate mobilisation, healthy bleeding bowel ends and no tension on the anastomosis.',
+      level: () => 'recommended' },
+    { id: 'icg', phase: 'intraop', evidence: 'Mixed RCT evidence',
+      label: 'ICG fluorescence angiography',
+      detail: 'Assess anastomotic perfusion with indocyanine green where available.',
+      level: t => (t === 'high' ? 'recommended' : t === 'moderate' ? 'consider' : null) },
+    { id: 'leakTest', phase: 'intraop', evidence: 'Best practice',
+      label: 'Air-leak test and doughnut check',
+      detail: 'For stapled left-sided anastomoses; repair and/or divert if positive or doughnuts are incomplete.',
+      level: () => 'recommended' },
+    { id: 'haemodynamics', phase: 'intraop', evidence: 'Guideline',
+      label: 'Goal-directed fluids and normothermia',
+      detail: 'Avoid hypotension, fluid overload and hypothermia (ERAS principles).',
+      level: () => 'recommended' },
+    { id: 'diversion', phase: 'intraop', evidence: 'RCT evidence',
+      label: 'Defunctioning loop ileostomy',
+      detail: 'Reduces the clinical consequences of a leak after low anterior resection; decision per surgeon / MDT.',
+      level: (t, b) => (isLowAnastomosis(b) ? (t === 'high' ? 'recommended' : 'consider') : (t === 'high' ? 'consider' : null)) },
+    { id: 'drain', phase: 'intraop', evidence: 'Prototype',
+      label: 'Pelvic drain for pH monitoring',
+      detail: 'Needed only for the Tab 3 drain-pH prototype. Drains do not prevent leaks.',
+      level: () => 'consider' },
+    // Post-operative
+    { id: 'eras', phase: 'postop', evidence: 'Guideline',
+      label: 'ERAS pathway',
+      detail: 'Early oral intake, early mobilisation and opioid-sparing multimodal analgesia.',
+      level: () => 'recommended' },
+    { id: 'dulk', phase: 'postop', evidence: 'Validated',
+      label: 'Daily modified DULK assessment',
+      detail: 'Validated surveillance rule; escalate at ≥ 1 point (Tab 3).',
+      level: () => 'recommended' },
+    { id: 'crp', phase: 'postop', evidence: 'Meta-analysis',
+      label: 'Serial CRP (POD 3–5)',
+      detail: 'A low or falling CRP supports safe progress; a rising CRP prompts senior review, per local thresholds.',
+      level: t => (t === 'low' ? 'consider' : 'recommended') },
+    { id: 'escalationPlan', phase: 'postop', evidence: 'Best practice',
+      label: 'Documented escalation plan',
+      detail: 'Agree senior review frequency and the trigger for imaging; record it in the notes.',
+      level: t => (t === 'high' ? 'recommended' : t === 'moderate' ? 'consider' : null) },
+  ];
+
+  /** Items shown for this baseline, each with its recommendation level. */
+  function bundleForBaseline(b) {
+    return BUNDLE_ITEMS
+      .map(i => ({ id: i.id, phase: i.phase, label: i.label, detail: i.detail, evidence: i.evidence, recommendation: i.level(b.tier.final, b) }))
+      .filter(i => i.recommendation);
+  }
+
+  /** Bundle identity — changes only when the bundle itself would change. */
+  function bundleKey(b) {
+    return bundleForBaseline(b).map(i => i.id + ':' + i.recommendation).join(',');
+  }
+
+  function createPreventionState(b) {
+    return {
+      bundleKey: bundleKey(b),
+      items: Object.fromEntries(bundleForBaseline(b).map(i => [i.id, { status: 'pending', reason: '' }])),
+      locked: false,
+      lockedAt: null,
+    };
+  }
+
+  function preventionSummary(b, p) {
+    const items = bundleForBaseline(b);
+    const st = id => (p.items[id] ? p.items[id].status : 'pending');
+    const rec = items.filter(i => i.recommendation === 'recommended');
+    const con = items.filter(i => i.recommendation === 'consider');
+    const count = s => items.filter(i => st(i.id) === s).length;
+    return {
+      recommendedTotal: rec.length,
+      recommendedAddressed: rec.filter(i => st(i.id) !== 'pending').length,
+      considerTotal: con.length,
+      considerAddressed: con.filter(i => st(i.id) !== 'pending').length,
+      done: count('done'), planned: count('planned'), declined: count('declined'), pending: count('pending'),
+    };
+  }
+
+  /** Every recommended item needs a status; "not done" on a recommended item needs a reason. */
+  function validatePrevention(b, p) {
+    const errors = [];
+    bundleForBaseline(b).filter(i => i.recommendation === 'recommended').forEach(i => {
+      const s = p.items[i.id] || { status: 'pending', reason: '' };
+      if (s.status === 'pending') errors.push({ id: i.id, message: `Record a status for: ${i.label}.` });
+      else if (s.status === 'declined' && s.reason.trim().length < MIN_DECLINE_REASON_CHARS)
+        errors.push({ id: i.id, message: `Give a reason (min ${MIN_DECLINE_REASON_CHARS} characters) for not doing: ${i.label}.` });
+    });
+    return errors;
+  }
+
+  const drainPHAvailable = p => !!(p.items.drain && ['done', 'planned'].includes(p.items.drain.status));
+
+  function buildPreventionPayload(b, p, now = new Date()) {
+    const drain = drainPHAvailable(p);
+    return {
+      schema: 'anastosense.prevention',
+      schemaVersion: SCHEMA_VERSION,
+      module: 'tab2_prevention_protocol',
+      generatedAt: now.toISOString(),
+      locked: !!p.locked,
+      lockedAt: p.lockedAt || null,
+      baselineRef: { lockedAt: b.lockedAt, caseRef: b.case.caseRef, finalTier: b.tier.final, score: b.score.raw, overrideActive: b.tier.override.active, bundleKey: p.bundleKey },
+      items: bundleForBaseline(b).map(i => {
+        const s = p.items[i.id] || { status: 'pending', reason: '' };
+        return { id: i.id, phase: i.phase, label: i.label, recommendation: i.recommendation, evidence: i.evidence, status: s.status, reason: s.status === 'declined' ? s.reason.trim() : '' };
+      }),
+      compliance: preventionSummary(b, p),
+      surveillanceHandoff: {
+        validatedRule: 'modified_dulk_daily_threshold_1',
+        drainPHMonitoring: drain,
+        activeDeltaPH: drain ? b.calibrationHandoff.prototypeRule.activeDeltaPH : null,
+        deltaPHEvidenceStatus: 'proposed_prototype_unvalidated',
+      },
+    };
+  }
+
+  /** Restore saved prevention state; null if missing or saved against a different bundle. */
+  function preventionStateFromPayload(b, payload) {
+    if (!payload || !payload.baselineRef || payload.baselineRef.bundleKey !== bundleKey(b)) return null;
+    const p = createPreventionState(b);
+    (Array.isArray(payload.items) ? payload.items : []).forEach(it => {
+      if (it && p.items[it.id] && VALID_ITEM_STATUSES.includes(it.status)) {
+        p.items[it.id] = { status: it.status, reason: typeof it.reason === 'string' ? it.reason : '' };
+      }
+    });
+    p.locked = payload.locked === true;
+    p.lockedAt = p.locked && typeof payload.lockedAt === 'string' ? payload.lockedAt : null;
+    return p;
+  }
+  /* ========== 2c. TAB 3 — POST-OP SURVEILLANCE (config + pure logic) ========== */
+  const SURVEILLANCE_KEY = 'ANASTOSENSE_SURVEILLANCE_STATE';
+  const PH_MIN = 5, PH_MAX = 9;
+
+  /** Modified DULK criteria — 1 point each, escalate at ≥ 1. VERIFY against den Dulk et al., 2013. */
+  const DULK_CRITERIA = [
+    { key: 'respRate',              label: 'Respiratory rate > 30 /min',      detail: 'New tachypnoea' },
+    { key: 'urineOutput',           label: 'Reduced urine output',            detail: '< 30 mL/h' },
+    { key: 'clinicalDeterioration', label: 'Clinical condition deteriorating', detail: 'Worse than at the previous review' },
+    { key: 'crpRise',               label: 'Rising CRP',                      detail: 'Increase versus the previous value' },
+  ];
+  const SURVEILLANCE_STATUSES = ['escalate', 'ph_alert', 'routine'];
+
+  function createSurveillanceState() { return { baselinePH: null, entries: [] }; }
+  const isValidPH = v => typeof v === 'number' && Number.isFinite(v) && v >= PH_MIN && v <= PH_MAX;
+  function dulkScore(d) { return DULK_CRITERIA.reduce((n, c) => n + (d && d[c.key] === true ? 1 : 0), 0); }
+
+  /** DULK ≥ 1 → escalate (validated). Otherwise a pH fall ≥ tier threshold → prototype alert. */
+  function assessEntry(dulk, ph, baselinePH, threshold) {
+    const score = dulkScore(dulk);
+    const hasPH = isValidPH(ph) && isValidPH(baselinePH);
+    const deltaPH = hasPH ? Math.round((baselinePH - ph) * 100) / 100 : null;
+    const phAlert = hasPH && deltaPH >= threshold - 1e-9;
+    const status = score >= VALIDATED_RULE.thresholdPoints ? 'escalate' : phAlert ? 'ph_alert' : 'routine';
+    return { score, deltaPH, phAlert, status };
+  }
+
+  function validateEntry(pod, ph, baselinePH) {
+    const errors = [];
+    if (!Number.isInteger(pod) || pod < 0 || pod > 60) errors.push('Post-op day must be a whole number from 0 to 60.');
+    if (ph !== null && !isValidPH(ph)) errors.push(`Drain pH must be between ${PH_MIN} and ${PH_MAX}.`);
+    if (ph !== null && !isValidPH(baselinePH)) errors.push('Enter a valid baseline drain pH first.');
+    return errors;
+  }
+
+  function buildSurveillancePayload(b, s, now = new Date()) {
+    return {
+      schema: 'anastosense.surveillance',
+      schemaVersion: SCHEMA_VERSION,
+      module: 'tab3_post_op_surveillance',
+      generatedAt: now.toISOString(),
+      baselineRef: { lockedAt: b.lockedAt, caseRef: b.case.caseRef, finalTier: b.tier.final },
+      rules: {
+        validated: { ...VALIDATED_RULE },
+        prototype: { name: PROTOTYPE_RULE.name, evidenceStatus: PROTOTYPE_RULE.evidenceStatus, activeDeltaPH: b.calibrationHandoff.prototypeRule.activeDeltaPH },
+      },
+      baselinePH: s.baselinePH,
+      entries: s.entries.slice(),
+    };
+  }
+
+  function surveillanceStateFromPayload(payload) {
+    const s = createSurveillanceState();
+    if (!payload || typeof payload !== 'object') return s;
+    if (isValidPH(payload.baselinePH)) s.baselinePH = payload.baselinePH;
+    if (Array.isArray(payload.entries)) s.entries = payload.entries.filter(e => e && Number.isInteger(e.pod) && SURVEILLANCE_STATUSES.includes(e.status));
+    return s;
+  }
+  /* TESTABLE-END */
+
+  /* ========== 3. DOM HELPERS ========== */
+  const $ = id => document.getElementById(id);
+  const escapeHtml = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 58;
+  const CHECK_SVG = '<svg viewBox="0 0 20 20" class="w-4 h-4" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" clip-rule="evenodd"/></svg>';
+
+  /* ========== 4. APP STATE ========== */
+  let state = createBlankState();
+  const ui = { attemptedLock: false, displayedScore: 0, raf: null };
+
+  /* ========== 5. STORAGE (wrapped: storage can be unavailable) ========== */
+  function saveKey(key, payload) {
+    try { localStorage.setItem(key, JSON.stringify(payload)); return true; }
+    catch (e) { console.warn('AnastoSense: unable to save', key, e); return false; }
+  }
+  function loadKey(key) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+    catch (e) { console.warn('AnastoSense: unable to read', key, e); return null; }
+  }
+  function removeKey(key) {
+    try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+  const saveToStorage = payload => saveKey(STORAGE_KEY, payload);
+  const loadFromStorage = () => loadKey(STORAGE_KEY);
+  const clearStorage = () => removeKey(STORAGE_KEY);
+
+  /* ========== 6. STATIC RENDERING (built once from config) ========== */
+  function factorCardHTML(item, kind) {
+    const isMod = kind === 'modifier';
+    return `
+      <button type="button" role="switch" aria-checked="false" data-key="${item.key}" data-kind="${kind}"
+        class="factor ${isMod ? 'modifier' : ''} w-full text-left flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <span class="factor-check mt-0.5 shrink-0 w-5 h-5 rounded-md border-2 border-slate-300 grid place-items-center text-transparent">${CHECK_SVG.replace('w-4 h-4', 'w-3.5 h-3.5')}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-semibold text-slate-800">${item.label}</span>
+          <span class="block mt-0.5 text-xs text-slate-500">${item.detail}</span>
+        </span>
+        <span class="factor-pts shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">${isMod ? '0 pts' : '+1'}</span>
+      </button>`;
+  }
+
+  function overrideOptHTML(opt) {
+    return `
+      <button type="button" role="radio" aria-checked="false" data-mode="${opt.mode}"
+        class="override-opt w-full text-left flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <span class="opt-dot mt-0.5"></span>
+        <span class="min-w-0">
+          <span class="block text-sm font-semibold text-navy-900">${opt.label}</span>
+          <span class="opt-desc block mt-0.5 text-xs text-slate-500">${opt.desc}</span>
+        </span>
+      </button>`;
+  }
+
+  function buildStaticUI() {
+    $('preopList').innerHTML = RISK_FACTORS.filter(f => f.phase === 'preop').map(f => factorCardHTML(f, 'factor')).join('');
+    $('intraopList').innerHTML = RISK_FACTORS.filter(f => f.phase === 'intraop').map(f => factorCardHTML(f, 'factor')).join('');
+    $('modifierList').innerHTML = MODIFIERS.map(m => factorCardHTML(m, 'modifier')).join('');
+    $('overrideOptions').innerHTML = OVERRIDE_OPTIONS.map(overrideOptHTML).join('');
+  }
+
+  /* ========== 7. DYNAMIC RENDERING ========== */
+  function render() {
+    const score = calculateScore(state.factors);
+    const calcTier = classifyScore(score);
+    const res = resolveTier(calcTier, state.override.mode);
+    const t = TIERS[res.finalTier];
+    const errors = validateState(state);
+
+    document.body.classList.toggle('is-locked', state.locked);
+    renderFactors();
+    renderCounts();
+    renderModifierAdvisory();
+    renderOverride(calcTier, res);
+    renderGauge(score, calcTier);
+    renderTier(score, calcTier, res, t);
+    renderScale(score);
+    renderHandoff(res.finalTier);
+    renderStepper();
+    renderLockArea(errors);
+    $('jsonPreview').textContent = JSON.stringify(buildExportPayload(state), null, 2);
+
+    // Mobile sticky bar
+    $('mbScore').textContent = score;
+    $('mbScore').className = 'w-10 h-10 rounded-full grid place-items-center text-white font-bold transition-colors ' + t.ui.solid;
+    $('mbTier').textContent = `${t.color} · ${t.label}${res.active ? ' (override)' : ''}`;
+
+    $('srSummary').textContent = `Score ${score} of ${MAX_SCORE}. Assigned tier ${t.label}${res.active ? ', clinician override active' : ''}.`;
+  }
+
+  function renderFactors() {
+    document.querySelectorAll('.factor').forEach(btn => {
+      const src = btn.dataset.kind === 'modifier' ? state.modifiers : state.factors;
+      btn.setAttribute('aria-checked', String(src[btn.dataset.key] === true));
+      btn.disabled = state.locked;
+    });
+    ['caseRef', 'procedure', 'assessor'].forEach(id => { $(id).disabled = state.locked; });
+    $('demoSelect').disabled = state.locked;
+  }
+
+  function renderCounts() {
+    const set = (id, n, total) => {
+      $(id).textContent = `${n} / ${total}`;
+      $(id).className = 'text-xs font-semibold rounded-full px-2.5 py-1 whitespace-nowrap ' +
+        (n > 0 ? (id === 'modifierCount' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800') : 'bg-slate-100 text-slate-600');
+    };
+    const pre = RISK_FACTORS.filter(f => f.phase === 'preop');
+    const intra = RISK_FACTORS.filter(f => f.phase === 'intraop');
+    set('preopCount', pre.filter(f => state.factors[f.key]).length, pre.length);
+    set('intraopCount', intra.filter(f => state.factors[f.key]).length, intra.length);
+    set('modifierCount', MODIFIERS.filter(m => state.modifiers[m.key]).length, MODIFIERS.length);
+  }
+
+  function renderModifierAdvisory() {
+    const active = MODIFIERS.filter(m => state.modifiers[m.key]);
+    $('modifierAdvisory').classList.toggle('hidden', active.length === 0);
+    $('modifierAdvisoryList').textContent = active.map(m => m.short).join(', ');
+    const flag = $('resultModifierFlag');
+    flag.classList.toggle('hidden', active.length === 0);
+    flag.textContent = `⚠ ${active.length} non-scored modifier${active.length === 1 ? '' : 's'} flagged`;
+  }
+
+  function renderOverride(calcTier, res) {
+    document.querySelectorAll('.override-opt').forEach(btn => {
+      const opt = OVERRIDE_OPTIONS.find(o => o.mode === btn.dataset.mode);
+      const selected = state.override.mode === opt.mode;
+      const isUpgrade = !opt.tier || TIERS[opt.tier].rank > TIERS[calcTier].rank;
+      btn.setAttribute('aria-checked', String(selected));
+      btn.disabled = state.locked || (!isUpgrade && !selected);
+      btn.querySelector('.opt-desc').textContent = isUpgrade ? opt.desc : 'Calculated tier already at or above this level';
+    });
+
+    // Superseded override notice
+    const note = $('overrideNote');
+    note.classList.toggle('hidden', !res.superseded);
+    if (res.superseded) note.textContent = `The calculated tier (${TIERS[calcTier].label}) already meets or exceeds this override, so the override is inactive and the calculated tier applies.`;
+
+    // Rationale field
+    const needsRationale = state.override.mode !== 'auto';
+    $('rationaleWrap').classList.toggle('hidden', !needsRationale);
+    const ta = $('rationale');
+    ta.disabled = state.locked;
+    if (ta.value !== state.override.rationale) ta.value = state.override.rationale;
+    $('rationaleCount').textContent = `${state.override.rationale.length} / 500`;
+
+    const len = state.override.rationale.trim().length;
+    const missing = res.active && len < MIN_RATIONALE_CHARS;
+    const err = $('rationaleError');
+    err.classList.toggle('hidden', !missing);
+    if (missing) {
+      err.textContent = ui.attemptedLock
+        ? `Required: document a clinical rationale (minimum ${MIN_RATIONALE_CHARS} characters) before locking.`
+        : `Rationale required (${MIN_RATIONALE_CHARS - len} more character${MIN_RATIONALE_CHARS - len === 1 ? '' : 's'}).`;
+      err.className = ui.attemptedLock ? 'font-semibold text-red-600' : 'font-medium text-amber-700';
+    }
+    ta.classList.toggle('border-red-400', missing && ui.attemptedLock);
+    ta.classList.toggle('bg-red-50', missing && ui.attemptedLock);
+    ta.classList.toggle('border-slate-300', !(missing && ui.attemptedLock));
+  }
+
+  function renderGauge(score, calcTier) {
+    const arc = $('gaugeArc');
+    arc.style.strokeDasharray = GAUGE_CIRCUMFERENCE;
+    arc.style.strokeDashoffset = GAUGE_CIRCUMFERENCE * (1 - score / MAX_SCORE);
+    arc.style.stroke = TIERS[calcTier].ui.hex;
+    arc.style.opacity = score === 0 ? 0 : 1; // avoid a round-cap dot at zero
+    animateScore(score);
+  }
+
+  function animateScore(target) {
+    const el = $('scoreNum');
+    const start = ui.displayedScore;
+    if (start === target) { el.textContent = target; return; }
+    ui.displayedScore = target;
+    cancelAnimationFrame(ui.raf);
+    const t0 = performance.now(), dur = 450;
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      el.textContent = Math.round(start + (target - start) * p);
+      if (p < 1) ui.raf = requestAnimationFrame(step);
+    };
+    ui.raf = requestAnimationFrame(step);
+    const wrap = $('gaugeWrap');
+    wrap.classList.remove('gauge-pulse');
+    void wrap.offsetWidth; // restart CSS animation
+    wrap.classList.add('gauge-pulse');
+  }
+
+  function renderTier(score, calcTier, res, t) {
+    $('tierStrip').className = 'h-1.5 transition-colors duration-500 ' + t.ui.solid;
+    $('tierBadge').className = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider ' + t.ui.badge;
+    $('tierBadge').textContent = t.color;
+    $('tierLabel').className = 'font-display text-2xl font-extrabold tracking-tight ' + t.ui.text;
+    $('tierLabel').textContent = t.label;
+    $('tierMeta').innerHTML = `Published AL rate <b class="text-slate-900">${t.alRate}</b> · score band ${t.range}`;
+    $('calcLine').textContent = res.active
+      ? `Calculated: ${TIERS[calcTier].label} (score ${score}/${MAX_SCORE}) — upgraded by clinician`
+      : `Calculated from score ${score}/${MAX_SCORE}`;
+
+    // Prominent override banner
+    const banner = $('overrideBanner');
+    banner.classList.toggle('hidden', !res.active);
+    if (res.active) {
+      const rationale = state.override.rationale.trim();
+      banner.innerHTML = `
+        <div class="flex gap-3 items-start">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-amber-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L2.8 19.5h18.4L12 3.5z"/><path d="M12 10v4.5"/><path d="M12 17.2v.1"/></svg>
+          <div class="min-w-0">
+            <p class="text-[11px] font-extrabold tracking-widest text-amber-300">CLINICIAN OVERRIDE ACTIVE</p>
+            <p class="mt-0.5 text-sm">Calculated <b>${TIERS[calcTier].label}</b> → Assigned <b>${t.label}</b></p>
+            ${rationale.length >= MIN_RATIONALE_CHARS
+              ? `<p class="mt-1 text-xs text-slate-300 italic break-words">“${escapeHtml(rationale)}”</p>`
+              : `<p class="mt-1 text-xs font-semibold text-amber-200">Clinical rationale required before locking.</p>`}
+          </div>
+        </div>`;
+    }
+
+    // Guidance
+    const g = $('guidance');
+    g.className = `mt-5 rounded-xl border p-4 ${t.ui.bg} ${t.ui.border}`;
+    g.innerHTML = `
+      <p class="text-[11px] font-bold uppercase tracking-wider ${t.ui.text}">Clinical guidance · ${t.color}</p>
+      <p class="mt-1 font-semibold text-slate-900">${t.headline}</p>
+      <ul class="mt-2 space-y-1.5">
+        ${t.guidance.map(item => `<li class="flex gap-2 text-sm text-slate-700"><span class="${t.ui.text} shrink-0 mt-0.5">${CHECK_SVG}</span><span>${item}</span></li>`).join('')}
+      </ul>`;
+  }
+
+  function renderScale(score) {
+    $('scoreScale').innerHTML = Array.from({ length: MAX_SCORE + 1 }, (_, i) => {
+      const tt = TIERS[classifyScore(i)];
+      const fill = i <= score ? tt.ui.solid : tt.ui.soft;
+      const current = i === score;
+      return `<div class="flex-1 text-center">
+        <div class="h-2.5 rounded-full transition-colors ${fill} ${current ? 'ring-2 ring-offset-2 ring-navy-900' : ''}"></div>
+        <div class="mt-1.5 text-[10px] font-bold ${current ? 'text-navy-900' : 'text-slate-400'}">${i}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderHandoff(finalTier) {
+    $('protoRows').innerHTML = TIER_ORDER.map(k => {
+      const tt = TIERS[k];
+      const active = k === finalTier;
+      return `<tr class="${active ? 'bg-white' : ''}">
+        <td class="py-2 pl-3"><span class="inline-flex items-center gap-2 ${active ? 'font-semibold text-slate-900' : 'text-slate-600'}"><span class="w-2 h-2 rounded-full ${tt.ui.solid}"></span>${tt.label}</span></td>
+        <td class="py-2 font-mono ${active ? 'font-bold text-violet-800' : 'text-slate-600'}">ΔpH ≥ ${PROTOTYPE_RULE.thresholds[k].toFixed(2)}</td>
+        <td class="py-2 pr-3 text-right">${active ? '<span class="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Active</span>' : ''}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderStepper() {
+    const b = state.locked ? buildExportPayload(state) : null;
+    const prevLocked = !!(b && prevention && prevention.locked && prevention.bundleKey === bundleKey(b));
+    const status = {
+      1: state.locked ? 'complete' : 'active',
+      2: !state.locked ? 'pending' : prevLocked ? 'complete' : view === 2 ? 'active' : 'ready',
+      3: prevLocked ? (view === 3 ? 'active' : 'ready') : 'pending',
+    };
+    const clickable = { 1: true, 2: state.locked, 3: prevLocked };
+    const S = {
+      active:   { bar: 'bg-teal-600',  dot: 'bg-teal-600 text-white ring-4 ring-teal-100', title: 'text-navy-900', tag: 'Current',        tagCls: 'text-teal-700' },
+      complete: { bar: 'bg-navy-800',  dot: 'bg-navy-800 text-white',                    title: 'text-navy-900', tag: 'Complete', tagCls: 'text-navy-600' },
+      ready:    { bar: 'bg-teal-200',  dot: 'bg-white text-teal-700 ring-2 ring-teal-600', title: 'text-navy-900', tag: 'Up next',        tagCls: 'text-teal-700' },
+      pending:  { bar: 'bg-slate-200', dot: 'bg-slate-100 text-slate-400',               title: 'text-slate-400', tag: 'Pending',       tagCls: 'text-slate-400' },
+    };
+    $('stepper').innerHTML = STAGES.map(st => {
+      const s = S[status[st.id]];
+      const viewing = view === st.id;
+      const inner = `
+        <div class="h-1.5 rounded-full ${s.bar} transition-colors duration-500"></div>
+        <div class="mt-3 flex items-center gap-2.5 min-w-0">
+          <span class="shrink-0 w-8 h-8 rounded-full grid place-items-center text-sm font-bold ${s.dot}">${status[st.id] === 'complete' ? CHECK_SVG : st.id}</span>
+          <div class="min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${s.tagCls}">${s.tag}</p>
+            <p class="text-xs sm:text-sm font-semibold leading-tight ${s.title} ${viewing ? 'underline decoration-teal-500 decoration-2 underline-offset-4' : ''}">${st.title}</p>
+          </div>
+        </div>`;
+      return `<li class="min-w-0">${clickable[st.id]
+        ? `<button type="button" data-goto="${st.id}" class="block w-full text-left rounded-lg hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500" ${viewing ? 'aria-current="step"' : ''}>${inner}</button>`
+        : `<div aria-disabled="true">${inner}</div>`}</li>`;
+    }).join('');
+  }
+
+  function renderLockArea(errors) {
+    $('lockBtn').classList.toggle('hidden', state.locked);
+    $('unlockBtn').classList.toggle('hidden', !state.locked);
+    $('gotoP2Btn').classList.toggle('hidden', !state.locked);
+    $('lockedBanner').classList.toggle('hidden', !state.locked);
+    if (state.locked && state.lockedAt) $('lockedAt').textContent = new Date(state.lockedAt).toLocaleString();
+
+    const box = $('validationBox');
+    const show = ui.attemptedLock && errors.length > 0 && !state.locked;
+    box.classList.toggle('hidden', !show);
+    if (show) box.innerHTML = `<p class="font-bold">Cannot lock baseline</p><ul class="mt-1 list-disc pl-5">${errors.map(e => `<li>${escapeHtml(e.message)}</li>`).join('')}</ul>`;
+  }
+
+  /* ========== 8. TOAST ========== */
+  function showToast(html, type = 'success') {
+    const styles = {
+      success: { bg: 'bg-navy-900', icon: `<span class="text-teal-300 shrink-0 mt-0.5">${CHECK_SVG}</span>` },
+      error:   { bg: 'bg-red-700',  icon: '<span class="shrink-0 font-bold">!</span>' },
+      info:    { bg: 'bg-slate-800', icon: '<span class="shrink-0 text-teal-300 font-bold">i</span>' },
+    };
+    const s = styles[type] || styles.info;
+    const el = document.createElement('div');
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.className = `toast enter pointer-events-auto mt-2 flex items-start gap-3 rounded-xl ${s.bg} px-4 py-3 text-white shadow-2xl ring-1 ring-white/10`;
+    el.innerHTML = `${s.icon}<div class="text-sm leading-snug">${html}</div>`;
+    $('toastHost').appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('enter')));
+    setTimeout(() => { el.classList.add('enter'); setTimeout(() => el.remove(), 300); }, 4000);
+  }
+
+  /* ========== 9. ACTIONS ========== */
+  function syncMetaInputs() {
+    $('caseRef').value = state.meta.caseRef;
+    $('procedure').value = state.meta.procedure;
+    $('assessor').value = state.meta.assessor;
+    $('demoSelect').value = state.meta.demoCase;
+  }
+
+  function loadDemo(key) {
+    if (state.locked) { $('demoSelect').value = state.meta.demoCase; return; }
+    state = applyDemoCase(key);
+    ui.attemptedLock = false;
+    syncMetaInputs();
+    render();
+    showToast(key === 'blank' ? 'Blank case loaded.' : `Demo loaded: <b>${escapeHtml(DEMO_CASES[key].label)}</b>`, 'info');
+  }
+
+  function resetForm() {
+    const hasSaved = loadFromStorage() !== null || loadKey(PREVENTION_KEY) !== null;
+    if ((state.locked || hasSaved) &&
+        !window.confirm('Reset will clear the form and delete the saved baseline and prevention protocol from this browser. Continue?')) return;
+    clearStorage();
+    removeKey(PREVENTION_KEY);
+    removeKey(SURVEILLANCE_KEY);
+    prevention = null;
+    surveillance = null;
+    state = createBlankState();
+    ui.attemptedLock = false;
+    syncMetaInputs();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Form reset. Saved baseline cleared.', 'info');
+  }
+
+  function lockBaseline() {
+    ui.attemptedLock = true;
+    const errors = validateState(state);
+    if (errors.length) {
+      render();
+      showToast('Cannot lock: ' + escapeHtml(errors[0].message), 'error');
+      if (errors.some(e => e.field === 'rationale')) $('rationale').focus();
+      return;
+    }
+    state.locked = true;
+    state.lockedAt = new Date().toISOString();
+    if (!saveToStorage(buildExportPayload(state))) {
+      state.locked = false;
+      state.lockedAt = null;
+      render();
+      showToast('Could not save: browser storage is unavailable.', 'error');
+      return;
+    }
+    ui.attemptedLock = false;
+    render();
+    const t = TIERS[resolveTier(classifyScore(calculateScore(state.factors)), state.override.mode).finalTier];
+    showToast(`<b>Baseline locked &amp; saved.</b><br>${t.color} · ${t.label} stored to ANASTOSENSE_BASELINE_STATE. Opening Prevention Protocol…`, 'success');
+    showView(2);
+  }
+
+  function unlockBaseline() {
+    state.locked = false;
+    state.lockedAt = null;
+    saveToStorage(buildExportPayload(state)); // mark saved copy as unlocked for Tabs 2/3
+    render();
+    showToast('Baseline unlocked for editing. Re-lock to update downstream tabs.', 'info');
+  }
+
+  async function copyJson(e, id = 'jsonPreview') {
+    const text = $(id).textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } finally { ta.remove(); }
+    }
+    showToast('JSON copied to clipboard.', 'success');
+  }
+
+  function downloadJson() {
+    const blob = new Blob([$('jsonPreview').textContent], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ref = (state.meta.caseRef || 'case').replace(/[^\w-]+/g, '_');
+    a.href = url; a.download = `anastosense-baseline-${ref}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* ========== 10. EVENTS ========== */
+  function bindEvents() {
+    // Factor + override cards (event delegation)
+    document.addEventListener('click', e => {
+      const f = e.target.closest('.factor');
+      if (f && !f.disabled && !state.locked) {
+        const src = f.dataset.kind === 'modifier' ? state.modifiers : state.factors;
+        src[f.dataset.key] = !src[f.dataset.key];
+        render();
+        return;
+      }
+      const o = e.target.closest('.override-opt');
+      if (o && !o.disabled && !state.locked) {
+        state.override.mode = o.dataset.mode;
+        render();
+        if (o.dataset.mode !== 'auto') $('rationale').focus({ preventScroll: true });
+      }
+    });
+
+    ['caseRef', 'procedure', 'assessor'].forEach(id => {
+      $(id).addEventListener('input', e => { state.meta[id] = e.target.value; render(); });
+    });
+    $('rationale').addEventListener('input', e => { state.override.rationale = e.target.value; render(); });
+    $('demoSelect').addEventListener('change', e => loadDemo(e.target.value));
+    $('resetBtn').addEventListener('click', resetForm);
+    $('lockBtn').addEventListener('click', lockBaseline);
+    $('unlockBtn').addEventListener('click', unlockBaseline);
+    $('copyJsonBtn').addEventListener('click', copyJson);
+    $('downloadJsonBtn').addEventListener('click', downloadJson);
+  }
+
+  /* ========== 11. TAB 2 — PREVENTION PROTOCOL (UI) ========== */
+  const VIEW_META = {
+    1: { tag: 'Tab 1 of 3', title: 'Peri-Operative Risk Stratification',
+         subtitle: 'Seven-factor anastomotic leak (AL) risk score with clinician override. The locked baseline calibrates the Prevention Protocol and Post-Op Surveillance stages.' },
+    2: { tag: 'Tab 2 of 3', title: 'Prevention Protocol',
+         subtitle: 'Tier-matched prevention bundle calibrated from the locked baseline. Record each measure as done, planned or not done; every recommended measure needs a status before locking.' },
+    3: { tag: 'Tab 3 of 3', title: 'Post-Op Surveillance',
+         subtitle: 'Record a daily modified DULK assessment. Any DULK point means escalate (validated rule). Drain pH alerts are a prototype and advisory only.' },
+  };
+  const EVIDENCE_STYLE = {
+    Validated: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    Prototype: 'bg-violet-50 text-violet-800 ring-violet-200',
+  };
+  const STATUS_SELECTED = {
+    done: 'bg-teal-600 border-teal-600 text-white',
+    planned: 'bg-navy-800 border-navy-800 text-white',
+    declined: 'bg-amber-500 border-amber-500 text-white',
+  };
+  let view = 1;            // 1 = Risk Stratification, 2 = Prevention Protocol
+  let prevention = null;   // Tab 2 state, tied to the locked baseline's bundle
+  const p2ui = { attemptedLock: false };
+
+  const lockedBaseline = () => (state.locked ? buildExportPayload(state) : null);
+
+  /** Keep Tab 2 state in step with the locked baseline (restore or rebuild the bundle). */
+  function syncPreventionWithBaseline() {
+    const b = lockedBaseline();
+    if (!b) return null;
+    if (!prevention || prevention.bundleKey !== bundleKey(b)) {
+      const changed = !!prevention;
+      prevention = preventionStateFromPayload(b, loadKey(PREVENTION_KEY)) || createPreventionState(b);
+      p2ui.attemptedLock = false;
+      if (changed) showToast('Baseline changed: prevention bundle recalculated for the new tier.', 'info');
+    }
+    return b;
+  }
+
+  function persistPreventionDraft() {
+    const b = lockedBaseline();
+    if (b && prevention) saveKey(PREVENTION_KEY, buildPreventionPayload(b, prevention));
+  }
+
+  function showView(n, opts = {}) {
+    if (n === 3 && !preventionLocked()) { showToast('Lock the Prevention Protocol before opening Post-Op Surveillance.', 'info'); n = 2; }
+    if (n === 2 && !state.locked) { showToast('Lock the Tab 1 baseline before opening the Prevention Protocol.', 'info'); n = 1; }
+    view = n;
+    $('view1').classList.toggle('hidden', n !== 1);
+    $('view2').classList.toggle('hidden', n !== 2);
+    $('view3').classList.toggle('hidden', n !== 3);
+    $('tab1Controls').classList.toggle('hidden', n !== 1);
+    $('mobileBar').classList.toggle('hidden', n !== 1);
+    $('pageTag').textContent = VIEW_META[n].tag;
+    $('pageTitle').textContent = VIEW_META[n].title;
+    $('pageSubtitle').textContent = VIEW_META[n].subtitle;
+    try { history.replaceState(null, '', ['', '#risk', '#prevention', '#surveillance'][n]); } catch (e) { /* ignore */ }
+    if (n === 3) renderSurveillance(); else if (n === 2) renderPrevention(); else render();
+    if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderPrevention() {
+    const b = syncPreventionWithBaseline();
+    renderStepper();
+    $('p2Gate').classList.toggle('hidden', !!b);
+    $('p2Main').classList.toggle('hidden', !b);
+    $('p2Side').classList.toggle('hidden', !b);
+    if (!b) return;
+    renderP2Baseline(b);
+    renderP2Items(b);
+    renderP2Side(b);
+  }
+
+  function renderP2Baseline(b) {
+    const t = TIERS[b.tier.final];
+    const notes = [];
+    if (b.tier.override.active) notes.push(`<b>Clinician override:</b> ${TIERS[b.tier.calculated].label} → ${t.label}.`);
+    if (b.modifierAdvisory.active) notes.push(`<b>${b.modifierAdvisory.flagged.length} non-scored modifier${b.modifierAdvisory.flagged.length === 1 ? '' : 's'}</b> flagged.`);
+    notes.push(`Locked ${escapeHtml(new Date(b.lockedAt).toLocaleString())}.`);
+    const el = $('p2Baseline');
+    el.className = `rounded-2xl border shadow-card p-5 sm:p-6 ${t.ui.bg} ${t.ui.border}`;
+    el.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Locked baseline${b.case.caseRef ? ' · ' + escapeHtml(b.case.caseRef) : ''}${b.case.procedure ? ' · ' + escapeHtml(b.case.procedure) : ''}</p>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider ${t.ui.badge}">${t.color}</span>
+            <span class="font-display text-xl font-extrabold ${t.ui.text}">${t.label}</span>
+            <span class="text-sm text-slate-600">score ${b.score.raw}/${b.score.max} · published AL ${t.alRate}</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-600">${notes.join(' ')}</p>
+        </div>
+        <button type="button" data-goto="1" class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View baseline</button>
+      </div>`;
+  }
+
+  function itemHTML(i) {
+    const s = prevention.items[i.id] || { status: 'pending', reason: '' };
+    const locked = prevention.locked;
+    const isRec = i.recommendation === 'recommended';
+    const flagged = p2ui.attemptedLock && !locked && isRec &&
+      (s.status === 'pending' || (s.status === 'declined' && s.reason.trim().length < MIN_DECLINE_REASON_CHARS));
+    const recBadge = isRec
+      ? '<span class="rounded-md bg-navy-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Recommended</span>'
+      : '<span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-slate-200">Consider</span>';
+    const evCls = EVIDENCE_STYLE[i.evidence] || 'bg-white text-slate-500 ring-slate-200';
+    const buttons = ITEM_STATUSES.map(st => {
+      const sel = s.status === st.key;
+      return `<button type="button" role="radio" aria-checked="${sel}" data-p2item="${i.id}" data-p2status="${st.key}" ${locked ? 'disabled' : ''}
+        class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${sel ? STATUS_SELECTED[st.key] : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'} ${locked && !sel ? 'opacity-50' : ''}">${st.label}</button>`;
+    }).join('');
+    const reason = s.status === 'declined'
+      ? `<input type="text" maxlength="200" data-p2reason="${i.id}" value="${escapeHtml(s.reason)}" ${locked ? 'disabled' : ''}
+          aria-label="Reason not done: ${i.label}" placeholder="${isRec ? 'Reason required, e.g. contraindicated or patient declined' : 'Reason (optional)'}"
+          class="mt-2 w-full rounded-lg border ${flagged ? 'border-red-400' : 'border-slate-300'} px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-500" />`
+      : '';
+    const cardCls = flagged ? 'border-red-300 bg-red-50/60' : s.status !== 'pending' ? 'border-slate-200 bg-slate-50' : 'border-slate-200 bg-white';
+    return `<div class="rounded-xl border p-3.5 ${cardCls}">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-sm font-semibold text-slate-800">${i.label}</span>${recBadge}
+          <span class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${evCls}">${i.evidence}</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">${i.detail}</p>
+        <div class="mt-2.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Status: ${i.label}">${buttons}</div>
+        ${reason}
+      </div>`;
+  }
+
+  function renderP2Items(b) {
+    const items = bundleForBaseline(b);
+    $('p2Phases').innerHTML = BUNDLE_PHASES.map(ph => {
+      const list = items.filter(i => i.phase === ph.key);
+      if (!list.length) return '';
+      const rec = list.filter(i => i.recommendation === 'recommended').length;
+      return `<div class="bg-white rounded-2xl border border-slate-200 shadow-card">
+          <div class="px-5 sm:px-6 pt-5">
+            <h2 class="font-display font-bold text-navy-900">${ph.title}</h2>
+            <p class="text-xs text-slate-500">${rec} recommended · ${list.length - rec} to consider</p>
+          </div>
+          <div class="p-5 sm:p-6 space-y-3">${list.map(itemHTML).join('')}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderP2Side(b) {
+    const t = TIERS[b.tier.final];
+    const sum = preventionSummary(b, prevention);
+    const pct = sum.recommendedTotal ? Math.round((100 * sum.recommendedAddressed) / sum.recommendedTotal) : 100;
+    $('p2Compliance').innerHTML = `
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="font-display font-bold text-navy-900">Bundle compliance</h2>
+        <span class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-extrabold tracking-wider ${t.ui.badge}">${t.color} BUNDLE</span>
+      </div>
+      <div class="mt-4 flex items-end gap-2">
+        <span class="font-display text-4xl font-extrabold leading-none text-navy-900">${sum.recommendedAddressed}<span class="text-xl text-slate-400">/${sum.recommendedTotal}</span></span>
+        <span class="pb-0.5 text-sm text-slate-500">recommended measures documented</span>
+      </div>
+      <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Recommended measures documented" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+        <div class="h-full rounded-full bg-teal-600 transition-all duration-500" style="width:${pct}%"></div>
+      </div>
+      <div class="mt-4 grid grid-cols-4 gap-2 text-center">
+        ${[['Done', sum.done, 'text-teal-700'], ['Planned', sum.planned, 'text-navy-800'], ['Not done', sum.declined, 'text-amber-700'], ['Pending', sum.pending, 'text-slate-500']]
+          .map(([label, n, cls]) => `<div class="rounded-lg bg-slate-50 p-2 ring-1 ring-slate-200"><p class="font-display text-lg font-extrabold ${cls}">${n}</p><p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">${label}</p></div>`).join('')}
+      </div>
+      <p class="mt-3 text-xs text-slate-500">Optional (“consider”) measures documented: ${sum.considerAddressed} / ${sum.considerTotal}</p>`;
+
+    const drain = drainPHAvailable(prevention);
+    const th = b.calibrationHandoff.prototypeRule.activeDeltaPH;
+    $('p2Handoff').innerHTML = `
+      <h2 class="font-display font-bold text-navy-900">Tab 3 surveillance plan</h2>
+      <p class="text-xs text-slate-500">Passed to Post-Op Surveillance</p>
+      <ul class="mt-3 space-y-2 text-sm">
+        <li class="flex items-start gap-2 rounded-lg bg-emerald-50 p-2.5 ring-1 ring-emerald-200">
+          <span class="shrink-0 rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white">VALIDATED</span>
+          <span class="text-slate-700">Daily modified DULK; escalate at ≥ 1 point.</span>
+        </li>
+        <li class="flex items-start gap-2 rounded-lg p-2.5 ring-1 ${drain ? 'bg-violet-50 ring-violet-200' : 'bg-slate-50 ring-slate-200'}">
+          <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white ${drain ? 'bg-violet-600' : 'bg-slate-400'}">PROTOTYPE</span>
+          <span class="text-slate-700">${drain
+            ? `Drain pH monitoring: alert at ΔpH ≥ ${th.toFixed(2)} (${t.label} tier). Unvalidated.`
+            : 'No drain documented, so drain pH monitoring is unavailable and surveillance relies on DULK.'}</span>
+        </li>
+      </ul>`;
+
+    $('p2LockBtn').classList.toggle('hidden', prevention.locked);
+    $('p2UnlockBtn').classList.toggle('hidden', !prevention.locked);
+    $('gotoP3Btn').classList.toggle('hidden', !prevention.locked);
+    $('p2LockedBanner').classList.toggle('hidden', !prevention.locked);
+    if (prevention.locked && prevention.lockedAt) $('p2LockedAt').textContent = new Date(prevention.lockedAt).toLocaleString();
+    $('p2ResetBtn').disabled = prevention.locked;
+
+    const errors = validatePrevention(b, prevention);
+    const show = p2ui.attemptedLock && errors.length > 0 && !prevention.locked;
+    const box = $('p2Validation');
+    box.classList.toggle('hidden', !show);
+    if (show) {
+      box.innerHTML = `<p class="font-bold">Cannot lock: ${errors.length} recommended item${errors.length === 1 ? '' : 's'} outstanding</p>
+        <ul class="mt-1 list-disc pl-5">${errors.slice(0, 5).map(e => `<li>${escapeHtml(e.message)}</li>`).join('')}${errors.length > 5 ? `<li>…and ${errors.length - 5} more</li>` : ''}</ul>`;
+    }
+    $('p2Json').textContent = JSON.stringify(buildPreventionPayload(b, prevention), null, 2);
+  }
+
+  function lockPrevention() {
+    const b = syncPreventionWithBaseline();
+    if (!b) return;
+    p2ui.attemptedLock = true;
+    const errors = validatePrevention(b, prevention);
+    if (errors.length) {
+      renderPrevention();
+      showToast(`Cannot lock: ${errors.length} recommended item${errors.length === 1 ? ' needs' : 's need'} attention.`, 'error');
+      return;
+    }
+    prevention.locked = true;
+    prevention.lockedAt = new Date().toISOString();
+    if (!saveKey(PREVENTION_KEY, buildPreventionPayload(b, prevention))) {
+      prevention.locked = false;
+      prevention.lockedAt = null;
+      renderPrevention();
+      showToast('Could not save: browser storage is unavailable.', 'error');
+      return;
+    }
+    p2ui.attemptedLock = false;
+    renderPrevention();
+    showToast('<b>Prevention protocol locked &amp; saved.</b><br>Stored to ANASTOSENSE_PREVENTION_STATE. Opening Post-Op Surveillance…', 'success');
+    showView(3);
+  }
+
+  function unlockPrevention() {
+    if (!syncPreventionWithBaseline()) return;
+    prevention.locked = false;
+    prevention.lockedAt = null;
+    persistPreventionDraft();
+    renderPrevention();
+    showToast('Protocol unlocked for editing.', 'info');
+  }
+
+  function resetPrevention() {
+    const b = syncPreventionWithBaseline();
+    if (!b || prevention.locked) return;
+    if (!window.confirm('Clear every documented prevention measure for this case?')) return;
+    removeKey(PREVENTION_KEY);
+    prevention = createPreventionState(b);
+    p2ui.attemptedLock = false;
+    renderPrevention();
+    showToast('Prevention protocol cleared.', 'info');
+  }
+
+  function bindPreventionEvents() {
+    document.addEventListener('click', e => {
+      const go = e.target.closest('[data-goto]');
+      if (go) { showView(Number(go.dataset.goto)); return; }
+      const sb = e.target.closest('[data-p2status]');
+      if (!sb || sb.disabled || !prevention || prevention.locked) return;
+      const id = sb.dataset.p2item;
+      const item = prevention.items[id];
+      if (!item) return;
+      item.status = item.status === sb.dataset.p2status ? 'pending' : sb.dataset.p2status; // click again to clear
+      persistPreventionDraft();
+      renderPrevention();
+      if (item.status === 'declined') {
+        const input = document.querySelector(`[data-p2reason="${id}"]`);
+        if (input) input.focus({ preventScroll: true });
+      }
+    });
+    document.addEventListener('input', e => {
+      const r = e.target.closest && e.target.closest('[data-p2reason]');
+      if (!r || !prevention || prevention.locked) return;
+      const item = prevention.items[r.dataset.p2reason];
+      if (!item) return;
+      item.reason = r.value;
+      r.classList.toggle('border-red-400', p2ui.attemptedLock && r.value.trim().length < MIN_DECLINE_REASON_CHARS);
+      persistPreventionDraft();
+      const b = lockedBaseline();
+      if (b) renderP2Side(b);
+    });
+    $('p2LockBtn').addEventListener('click', lockPrevention);
+    $('p2UnlockBtn').addEventListener('click', unlockPrevention);
+    $('p2ResetBtn').addEventListener('click', resetPrevention);
+    $('p2CopyBtn').addEventListener('click', () => copyJson(null, 'p2Json'));
+  }
+
+  /* ========== 12. TAB 3 — POST-OP SURVEILLANCE (UI) ========== */
+  let surveillance = null;               // { baselinePH, entries[] }
+  const p3 = { dulk: {}, error: '' };    // current (unsaved) assessment
+  const STATUS_UI = {
+    escalate: { label: 'ESCALATE', chip: 'bg-red-600 text-white',     box: 'bg-red-50 border-red-300 text-red-900',
+                text: 'Modified DULK ≥ 1 (validated rule): senior review and investigate for anastomotic leak now.' },
+    ph_alert: { label: 'pH ALERT', chip: 'bg-violet-600 text-white',  box: 'bg-violet-50 border-violet-300 text-violet-900',
+                text: 'Prototype drain-pH alert (unvalidated) with DULK 0: review in clinical context. Not a standalone trigger.' },
+    routine:  { label: 'ROUTINE',  chip: 'bg-emerald-600 text-white', box: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+                text: 'No escalation criteria met. Continue routine surveillance.' },
+  };
+  const numOrNull = v => (String(v).trim() === '' ? null : Number(v));
+
+  function preventionLocked() {
+    const b = syncPreventionWithBaseline();
+    return !!(b && prevention && prevention.locked);
+  }
+  function loadSurveillance(b) {
+    if (!surveillance) {
+      const payload = loadKey(SURVEILLANCE_KEY);
+      const matchesBaseline = payload && payload.baselineRef &&
+        payload.baselineRef.lockedAt === b.lockedAt &&
+        payload.baselineRef.caseRef === b.case.caseRef &&
+        payload.baselineRef.finalTier === b.tier.final;
+      surveillance = matchesBaseline ? surveillanceStateFromPayload(payload) : createSurveillanceState();
+    }
+    return surveillance;
+  }
+  function persistSurveillance(b) { saveKey(SURVEILLANCE_KEY, buildSurveillancePayload(b, surveillance)); }
+
+  function renderSurveillance() {
+    const b = lockedBaseline();
+    const ready = !!(b && prevention && prevention.locked);
+    renderStepper();
+    $('p3Gate').classList.toggle('hidden', ready);
+    $('p3Main').classList.toggle('hidden', !ready);
+    $('p3Side').classList.toggle('hidden', !ready);
+    if (!ready) return;
+    loadSurveillance(b);
+
+    const t = TIERS[b.tier.final];
+    const drain = drainPHAvailable(prevention);
+    const th = b.calibrationHandoff.prototypeRule.activeDeltaPH;
+    $('p3Context').innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider ${t.ui.badge}">${t.color}</span>
+        <span class="font-display text-lg font-extrabold ${t.ui.text}">${t.label}</span>
+        <span class="text-sm text-slate-500">${b.case.caseRef ? escapeHtml(b.case.caseRef) + ' · ' : ''}score ${b.score.raw}/${b.score.max}</span>
+      </div>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+        <div class="rounded-lg bg-emerald-50 p-2.5 ring-1 ring-emerald-200"><span class="rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-extrabold text-white">VALIDATED</span> <span class="text-slate-700">Escalate at modified DULK ≥ 1</span></div>
+        <div class="rounded-lg p-2.5 ring-1 ${drain ? 'bg-violet-50 ring-violet-200' : 'bg-slate-50 ring-slate-200'}"><span class="rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white ${drain ? 'bg-violet-600' : 'bg-slate-400'}">PROTOTYPE</span> <span class="text-slate-700">${drain ? `Drain pH alert at ΔpH ≥ ${th.toFixed(2)}` : 'No drain documented: pH monitoring off'}</span></div>
+      </div>`;
+
+    document.querySelectorAll('.dulk-toggle').forEach(btn => btn.setAttribute('aria-checked', String(p3.dulk[btn.dataset.key] === true)));
+    $('p3PhBlock').classList.toggle('hidden', !drain);
+    if (document.activeElement !== $('p3BaselinePH')) $('p3BaselinePH').value = surveillance.baselinePH === null ? '' : surveillance.baselinePH;
+
+    // Live result for the assessment being entered
+    const ph = drain ? numOrNull($('p3PH').value) : null;
+    const r = assessEntry(p3.dulk, ph, surveillance.baselinePH, th);
+    const ui = STATUS_UI[r.status];
+    $('p3Result').className = `mt-5 rounded-xl border p-4 ${ui.box}`;
+    $('p3Result').innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-md px-2 py-0.5 text-xs font-extrabold tracking-wider ${ui.chip}">${ui.label}</span>
+        <span class="text-sm font-semibold">DULK ${r.score}/${DULK_CRITERIA.length}${r.deltaPH !== null ? ` · ΔpH ${r.deltaPH.toFixed(2)} (alert ≥ ${th.toFixed(2)})` : ''}</span>
+      </div>
+      <p class="mt-1.5 text-sm">${ui.text}</p>`;
+    $('p3Error').classList.toggle('hidden', !p3.error);
+    $('p3Error').textContent = p3.error;
+
+    // Log (newest first)
+    const n = surveillance.entries.length;
+    $('p3Count').textContent = `${n} entr${n === 1 ? 'y' : 'ies'}`;
+    $('p3Json').textContent = JSON.stringify(buildSurveillancePayload(b, surveillance), null, 2);
+    $('p3Log').innerHTML = n === 0
+      ? '<p class="text-sm text-slate-500">No assessments recorded yet.</p>'
+      : `<table class="w-full text-sm">
+          <thead><tr class="text-[10px] uppercase tracking-wider text-slate-500 text-left">
+            <th scope="col" class="py-1.5 font-semibold">POD</th><th scope="col" class="py-1.5 font-semibold">DULK</th>
+            <th scope="col" class="py-1.5 font-semibold">ΔpH</th><th scope="col" class="py-1.5 text-right font-semibold">Status</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${surveillance.entries.slice().reverse().map(e => `
+            <tr><td class="py-2 font-semibold text-navy-900">${e.pod}</td>
+              <td class="py-2">${e.score}/${DULK_CRITERIA.length}</td>
+              <td class="py-2 font-mono">${typeof e.deltaPH === 'number' ? e.deltaPH.toFixed(2) : '—'}</td>
+              <td class="py-2 text-right"><span class="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide ${STATUS_UI[e.status].chip}">${STATUS_UI[e.status].label}</span></td></tr>`).join('')}
+          </tbody></table>`;
+  }
+
+  function addAssessment() {
+    const b = lockedBaseline();
+    if (!b || !prevention || !prevention.locked) return;
+    const drain = drainPHAvailable(prevention);
+    const pod = numOrNull($('p3Pod').value);
+    const ph = drain ? numOrNull($('p3PH').value) : null;
+    const errors = validateEntry(pod, ph, surveillance.baselinePH);
+    if (!errors.length && surveillance.entries.some(entry => entry.pod === pod)) {
+      errors.push(`Post-op day ${pod} already has a saved assessment.`);
+    }
+    if (errors.length) {
+      p3.error = errors.join(' ');
+      renderSurveillance();
+      showToast(escapeHtml(errors[0]), 'error');
+      return;
+    }
+    const r = assessEntry(p3.dulk, ph, surveillance.baselinePH, b.calibrationHandoff.prototypeRule.activeDeltaPH);
+    surveillance.entries.push({
+      pod, recordedAt: new Date().toISOString(),
+      dulk: Object.fromEntries(DULK_CRITERIA.map(c => [c.key, p3.dulk[c.key] === true])),
+      score: r.score, ph, deltaPH: r.deltaPH, phAlert: r.phAlert, status: r.status,
+    });
+    persistSurveillance(b);
+    p3.dulk = {};
+    p3.error = '';
+    $('p3Pod').value = pod + 1;
+    $('p3PH').value = '';
+    renderSurveillance();
+    if (r.status === 'escalate') showToast(`<b>POD ${pod}: ESCALATE.</b> Modified DULK ≥ 1, so senior review is needed now.`, 'error');
+    else if (r.status === 'ph_alert') showToast(`<b>POD ${pod}: prototype pH alert.</b> Review in clinical context.`, 'info');
+    else showToast(`POD ${pod} saved: routine surveillance.`, 'success');
+  }
+
+  function clearSurveillance() {
+    const b = lockedBaseline();
+    if (!b || !surveillance || !window.confirm('Delete every surveillance entry for this case?')) return;
+    removeKey(SURVEILLANCE_KEY);
+    surveillance = createSurveillanceState();
+    p3.dulk = {};
+    p3.error = '';
+    $('p3Pod').value = 1;
+    $('p3PH').value = '';
+    $('p3BaselinePH').value = '';
+    renderSurveillance();
+    showToast('Surveillance log cleared.', 'info');
+  }
+
+  function downloadSurveillance() {
+    const b = lockedBaseline();
+    if (!b || !surveillance) return;
+    const blob = new Blob([JSON.stringify(buildSurveillancePayload(b, surveillance), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `anastosense-surveillance-${(b.case.caseRef || 'case').replace(/[^\w-]+/g, '_')}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function bindSurveillanceEvents() {
+    $('p3Dulk').innerHTML = DULK_CRITERIA.map(c => `
+      <button type="button" role="switch" aria-checked="false" data-key="${c.key}"
+        class="dulk-toggle w-full text-left flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <span class="factor-check mt-0.5 shrink-0 w-5 h-5 rounded-md border-2 border-slate-300 grid place-items-center text-transparent">${CHECK_SVG.replace('w-4 h-4', 'w-3.5 h-3.5')}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-semibold text-slate-800">${c.label}</span>
+          <span class="block mt-0.5 text-xs text-slate-500">${c.detail}</span>
+        </span>
+        <span class="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">+1</span>
+      </button>`).join('');
+    document.addEventListener('click', e => {
+      const d = e.target.closest('.dulk-toggle');
+      if (!d) return;
+      p3.dulk[d.dataset.key] = !p3.dulk[d.dataset.key];
+      renderSurveillance();
+    });
+    $('p3BaselinePH').addEventListener('input', e => {
+      if (!surveillance) return;
+      surveillance.baselinePH = numOrNull(e.target.value);
+      const b = lockedBaseline();
+      if (b && (surveillance.baselinePH === null || isValidPH(surveillance.baselinePH))) persistSurveillance(b);
+      renderSurveillance();
+    });
+    ['p3Pod', 'p3PH'].forEach(id => $(id).addEventListener('input', () => { p3.error = ''; renderSurveillance(); }));
+    $('p3AddBtn').addEventListener('click', addAssessment);
+    $('p3ClearBtn').addEventListener('click', clearSurveillance);
+    $('p3CopyBtn').addEventListener('click', () => copyJson(null, 'p3Json'));
+    $('p3DownloadBtn').addEventListener('click', downloadSurveillance);
+  }
+
+  /* ========== 13. INIT ========== */
+  function init() {
+    buildStaticUI();
+    bindEvents();
+    bindPreventionEvents();
+    bindSurveillanceEvents();
+    const saved = loadFromStorage();
+    if (saved) {
+      state = stateFromPayload(saved);
+      showToast(state.locked ? 'Restored locked baseline from this browser.' : 'Restored saved baseline (unlocked) from this browser.', 'info');
+    }
+    syncMetaInputs();
+    syncPreventionWithBaseline();
+    const want = { '#prevention': 2, '#surveillance': 3 }[location.hash] || 1;
+    showView(want === 3 && preventionLocked() ? 3 : want >= 2 && state.locked ? 2 : 1, { keepScroll: true });
+  }
+
+  init();
+  </script>
+</body>
+</html>
